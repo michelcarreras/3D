@@ -14,7 +14,13 @@ page = Path(__file__).resolve().parent.parent / "site" / "index.html"
 
 
 def noms(ftp):
-    return {n.rsplit("/", 1)[-1] for n in ftp.nlst()} - {".", ".."}
+    try:
+        liste = ftp.nlst()
+    except ftplib.error_perm as e:
+        if str(e).startswith("550"):  # certains serveurs répondent ainsi pour un dossier vide
+            return set()
+        raise
+    return {n.rsplit("/", 1)[-1] for n in liste} - {".", ".."}
 
 
 serveur = os.environ["FTP_SERVER"].strip()
@@ -22,15 +28,24 @@ if "://" in serveur:
     serveur = serveur.split("://", 1)[1]
 serveur = serveur.strip("/")
 
-ftp = ftplib.FTP_TLS(timeout=60)
+# FTP simple : le serveur refuse le chiffrement (« AUTH TLS » non géré).
+ftp = ftplib.FTP(timeout=60)
 ftp.connect(serveur, 21)
-ftp.login(os.environ["FTP_LOGIN"], os.environ["FTP_PASS"])  # chiffre avant d'envoyer le mot de passe
-ftp.prot_p()
+ftp.login(os.environ["FTP_LOGIN"], os.environ["FTP_PASS"])
 
 if "www" not in noms(ftp):
     sys.exit("Pas de dossier www à la racine du compte FTP : arrêt sans rien écrire.")
 ftp.cwd("www")
-if "3d" not in noms(ftp):
+dossiers = noms(ftp)
+if "3D" in dossiers and "3d" in dossiers:
+    sys.exit("www/3D et www/3d existent tous les deux : arrêt sans rien écrire.")
+if "3D" in dossiers:
+    ftp.cwd("3D")
+    contenu = noms(ftp)
+    ftp.cwd("..")
+    print(f"www/3D contient {len(contenu)} élément(s), renommage en www/3d.")
+    ftp.rename("3D", "3d")
+elif "3d" not in dossiers:
     ftp.mkd("3d")
     print("Dossier www/3d créé.")
 ftp.cwd("3d")
