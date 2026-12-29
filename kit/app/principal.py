@@ -90,7 +90,12 @@ def lancer(nom, travail):
         processus = subprocess.Popen(
             [sys.executable, "-u", str(Path(__file__).resolve()), "--etape", nom, str(travail.racine)],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+        signe = 0.0
         for ligne in processus.stdout:
+            # Même muette à l'écran, une ligne du moteur prouve qu'il travaille.
+            if time.time() - signe > 2:
+                signe = time.time()
+                evenement("vie")
             if ligne.startswith("@@ "):
                 print(ligne, end="", flush=True)
                 continue

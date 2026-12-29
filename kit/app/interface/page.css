@@ -61,3 +61,14 @@ summary{cursor:pointer;color:var(--accent)}
 details ul{margin:.5rem 0 0;padding-left:1.1rem;color:var(--gris);font-size:.9rem}
 #conseils{margin:.75rem 0;padding:0;list-style:none}
 #conseils li{border-left:3px solid var(--accent);padding:.15rem 0 .15rem .75rem;margin:.4rem 0}
+body.calcule{padding-bottom:7rem}
+#temoin{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:1rem;padding:.6rem 1.5rem;background:var(--encre);color:var(--papier)}
+#temoin i{flex:none;width:.8rem;height:.8rem;background:var(--papier);animation:bat 1.2s ease-in-out infinite}
+#temoin p{flex:1;min-width:0;margin:0;display:flex;flex-direction:column}
+#temoin span{font-size:.85rem;opacity:.85}
+#temoin button{flex:none;background:var(--encre);color:var(--papier);border-color:var(--papier)}
+#temoin button:hover{background:var(--accent);color:var(--papier);border-color:var(--accent)}
+#temoin.muet{background:var(--accent)}
+#temoin.muet i{animation:none}
+@keyframes bat{50%{opacity:.15}}
+#perdu{position:sticky;top:0;z-index:1}

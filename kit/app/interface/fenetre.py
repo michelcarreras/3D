@@ -55,7 +55,7 @@ class Application:
             if python.name.lower() == "pythonw.exe":
                 python = python.with_name("python.exe")
             self.travail = dict(genre=genre, debut=time.time(), fin=None, etapes=[], essais=[], detail="",
-                                fraction=0.0, erreur="", arrete=False)
+                                fraction=0.0, erreur="", arrete=False, signe=time.time())
             self.processus = subprocess.Popen(
                 [str(python), "-u", str(KIT / "app" / "principal.py"), *arguments],
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -75,6 +75,7 @@ class Application:
             except ValueError:
                 continue
             with self.verrou:
+                travail["signe"] = time.time()
                 self.noter(travail, e)
         processus.wait()
         with self.verrou:
@@ -132,7 +133,8 @@ class Application:
             if self.travail:
                 travail = dict(self.travail, etapes=[dict(x) for x in self.travail["etapes"]],
                                essais=list(self.travail["essais"]), actif=self.occupe(),
-                               ecoule=round((self.travail["fin"] or time.time()) - self.travail["debut"]))
+                               ecoule=round((self.travail["fin"] or time.time()) - self.travail["debut"]),
+                               silence=round(time.time() - self.travail["signe"]))
             depot = [dict(nom=f.name, taille=f.stat().st_size, video=f.suffix.lower() in VIDEOS)
                      for f in self.depot if f.exists()]
         anciens = sorted((d.name for d in RESULTATS.glob("essai-*") if d.is_dir()), reverse=True)

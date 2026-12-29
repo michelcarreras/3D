@@ -121,15 +121,35 @@ $('lancer').onclick = async () => {
 };
 $('arreter').onclick = async () => { await api('arreter', {}); actualiser(); };
 
+const total = (t) => t.etapes.reduce((s, e) => s + e.poids, 0) || 1;
+const fait = (t) => t.etapes.reduce((s, e) => s + e.poids * (e.etat === 'fin' ? 1 : e.etat === 'cours' ? t.fraction : 0), 0);
+const pourcent = (t) => Math.round((100 * fait(t)) / total(t));
+
+// Barre fixe en bas de fenêtre : visible où qu'on soit dans la page, tant que le calcul tourne.
+function dessinerTemoin(t) {
+  const actif = !!t?.actif;
+  $('temoin').hidden = !actif;
+  document.body.classList.toggle('calcule', actif);
+  if (!actif) return;
+  const e = t.etapes.find((x) => x.etat === 'cours');
+  $('temoin-titre').textContent = `Calcul en cours : ${pourcent(t)} % en ${duree(t.ecoule)}`;
+  $('temoin-etape').textContent = e ? `${e.titre}${t.detail ? `, ${t.detail}` : ''}` : '';
+  // Le relief ne parle qu'entre deux moteurs : son silence n'a rien d'anormal.
+  const muet = t.silence > 120 && e?.nom !== 'relief';
+  $('temoin').classList.toggle('muet', muet);
+  $('temoin-vie').textContent = muet
+    ? `Aucune nouvelle depuis ${duree(t.silence)}. Certaines étapes restent muettes un moment. Au-delà de 15 min, arrête et envoie le fichier journal.txt du dossier de l’essai.`
+    : `Dernier signe d’activité il y a ${duree(t.silence)}.`;
+}
+$('temoin-voir').onclick = () => $('suivi').scrollIntoView({ behavior: 'smooth' });
+
 function dessinerSuivi(t) {
   $('suivi').hidden = !t || !!choisi;
   if (!t) return;
-  const total = t.etapes.reduce((s, e) => s + e.poids, 0) || 1;
-  const fait = t.etapes.reduce((s, e) => s + e.poids * (e.etat === 'fin' ? 1 : e.etat === 'cours' ? t.fraction : 0), 0);
-  $('barre').value = fait / total;
+  $('barre').value = fait(t) / total(t);
   const echec = t.etapes.find((e) => e.etat === 'echec');
   const complet = !t.actif && t.etapes.length && t.etapes.every((e) => e.etat === 'fin');
-  $('titre-suivi').textContent = t.actif ? `Calcul en cours : ${Math.round((100 * fait) / total)} %`
+  $('titre-suivi').textContent = t.actif ? `Calcul en cours : ${pourcent(t)} %`
     : t.arrete ? 'Calcul arrêté' : complet ? 'Calcul terminé' : 'Le calcul n’a pas abouti';
   $('detail').textContent = t.actif ? t.detail : '';
   $('temps').textContent = duree(t.ecoule);
@@ -232,11 +252,17 @@ async function actualiser() {
   try {
     etat = await api(`etat${choisi ? `?essai=${choisi}` : ''}`);
   } catch {
+    $('temoin').hidden = true;
     $('perdu').hidden = false;
     return;
   }
   $('perdu').hidden = true;
   const actif = !!etat.travail?.actif;
+  // Pendant un calcul, on ne peut pas revoir un autre essai : sa progression serait cachée.
+  if (actif && choisi) { choisi = ''; return actualiser(); }
+  $('anciens').disabled = actif;
+  if (actif) $('anciens').value = '';
+  dessinerTemoin(etat.travail);
   dessinerDepot(etat.depot);
   dessinerSuivi(etat.travail);
   dessinerResultats(etat.essais, actif);
