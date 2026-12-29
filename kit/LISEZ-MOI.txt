@@ -1,10 +1,14 @@
 ESSAI : DE LA VIDÉO À LA BALADE 3D
 
 1. Décompresse tout ce dossier, par exemple dans C:\3D. Évite OneDrive et les noms avec accents.
-2. Glisse ta vidéo sur LANCER.bat. (Ou mets-la dans « deposez-ici » et double-clique sur LANCER.bat.)
-3. Au premier lancement, les moteurs se téléchargent (environ 170 Mo).
-4. Choisis : 1 sans IA, 2 avec IA locale, 3 les deux pour comparer.
-5. Attends. À la fin, la balade s'ouvre dans ton navigateur, avec un rapport. Avec le choix 3, tu en as deux.
+2. Double-clique sur LANCER.bat. Au premier lancement, les moteurs se téléchargent (environ 170 Mo).
+3. Une fenêtre s'ouvre. Dépose ta vidéo, choisis le mode, lance le calcul.
+4. À la fin, clique sur « Se promener ».
+
+Si tu avais déjà une version précédente, copie son dossier « moteurs » dans le nouveau : rien à retélécharger.
+
+Si Windows affiche « Windows a protégé votre ordinateur » : « Informations complémentaires »,
+puis « Exécuter quand même ».
 
 SANS IA OU AVEC IA
 Sans IA : les murs viennent uniquement des points repérés d'une image à l'autre.
@@ -12,24 +16,22 @@ Avec IA : un petit modèle (Depth Anything V2 Small) estime en plus la distance 
 sur ton PC, rien n'est envoyé. Il aide à deviner les surfaces unies et à ne pas coller les meubles sur le sol,
 sans toujours y arriver. Au premier usage il se télécharge (99 Mo) ; ensuite, plus besoin d'internet.
 
-Si Windows affiche « Windows a protégé votre ordinateur » : « Informations complémentaires »,
-puis « Exécuter quand même ».
-
-MESURER-RELIEF.bat est facultatif : il calcule le relief complet du dernier essai, pour voir
-combien de temps ça prend sur ton PC. Ça peut durer longtemps. Il télécharge 22 Mo de plus.
-
-FILMER
-- Une seule pièce, une à deux minutes.
-- Marche lentement le long des murs en visant le mur d'en face. Ne pivote pas sur place.
-- Cadre le bas des murs et un peu de sol.
-- Allume tout. Sur un mur blanc et nu, colle quelques affiches ou feuilles imprimées.
-- Ferme la porte, évite les miroirs, personne dans le champ.
+FILMER (surtout une petite pièce)
+- Téléphone à l'horizontale, objectif normal (x1).
+- Dos près d'un mur, vise le mur d'en face, et fais le tour en marchant de côté.
+- Très lentement, une à deux minutes. Ne pivote pas sur place.
+- Garde un peu de sol et des meubles dans l'image. Évite de cadrer un mur nu seul.
+- Allume tout, ferme les portes, couvre les miroirs.
 
 RÉSULTATS
 Tout est dans « resultats » : un dossier par essai et par mode (balade.html, rapport.txt, journal.txt).
-Pour demander une correction, copie le contenu de rapport.txt (les deux si tu as choisi 3).
+Pour demander une correction, clique sur « Copier le rapport » et colle-le.
 La balade est un fichier unique, sans tes photos d'origine. Les images de ta pièce y sont
 visibles sur les murs : ne la mets en ligne que si ça te va.
+
+« Calculer le relief » est facultatif : relief complet du lieu, beaucoup plus long (22 Mo à télécharger).
+
+Si la fenêtre ne s'ouvre pas, le fichier moteurs\fenetre.log dit pourquoi.
 
 Pour tout effacer, supprime le dossier. Rien n'a été installé dans Windows.
 

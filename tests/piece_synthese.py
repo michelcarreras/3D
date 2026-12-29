@@ -1,7 +1,8 @@
 """Fabrique la vidéo d'une pièce de synthèse aux dimensions connues (vérité terrain).
 
 Pièce de 5 m x 4 m, 2,5 m de haut, une table. Le téléphone, à 1,45 m, fait le tour en visant le mur d'en face.
-Option --nu : un des murs est blanc et uni. Usage : piece_synthese.py sortie.mp4 [--nu]
+Options : --nu (un mur blanc et uni), --large (objectif ultra grand-angle x0,5 avec déformation),
+--dur (images flouées, bruitées, peu contrastées). Usage : piece_synthese.py sortie.mp4 [options]
 """
 import sys
 
@@ -46,11 +47,22 @@ def scene(nu):
     return s
 
 
-def rendre(surfaces, pos, avant):
+def directions(large):
+    """Direction de chaque pixel dans le repère de la caméra, pour un objectif normal ou ultra grand-angle."""
+    xs, ys = np.meshgrid(np.arange(W) - W / 2, np.arange(H) - H / 2)
+    if not large:
+        return (xs / F).astype(np.float64), (ys / F).astype(np.float64)
+    K = np.array([[470.0, 0, W / 2], [0, 470.0, H / 2], [0, 0, 1]])
+    px = np.stack([xs + W / 2, ys + H / 2], -1).reshape(-1, 1, 2).astype(np.float64)
+    n = cv2.undistortPoints(px, K, np.array([-0.08, 0.008, 0, 0])).reshape(H, W, 2)
+    return n[..., 0], n[..., 1]
+
+
+def rendre(surfaces, pos, avant, rayons):
     droite = np.cross(avant, [0, 1.0, 0])
     droite /= np.linalg.norm(droite)
     bas = np.cross(avant, droite)
-    xs, ys = np.meshgrid((np.arange(W) - W / 2) / F, (np.arange(H) - H / 2) / F)
+    xs, ys = rayons
     d = avant + xs[..., None] * droite + ys[..., None] * bas
     prof = np.full((H, W), np.inf)
     img = np.zeros((H, W, 3), np.uint8)
@@ -84,6 +96,14 @@ def chemin(n):
 if __name__ == "__main__":
     s = scene("--nu" in sys.argv)
     video = cv2.VideoWriter(sys.argv[1], cv2.VideoWriter_fourcc(*"mp4v"), 10, (W, H))
-    for pos, avant in chemin(400):
-        video.write(rendre(s, pos, avant))
+    rayons = directions("--large" in sys.argv)
+    rng = np.random.default_rng(3)
+    for rang, (pos, avant) in enumerate(chemin(400)):
+        image = rendre(s, pos, avant, rayons)
+        if "--dur" in sys.argv:
+            image = cv2.convertScaleAbs(image, alpha=0.3, beta=60)
+            taille = 3 + 8 * (rang % 37 < 12)  # passages de flou de bougé
+            image = cv2.blur(image, (taille, 1))
+            image = np.clip(image + rng.normal(0, 4, image.shape), 0, 255).astype(np.uint8)
+        video.write(image)
     video.release()

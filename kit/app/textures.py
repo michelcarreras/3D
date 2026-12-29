@@ -2,7 +2,7 @@
 import numpy as np
 import cv2
 
-from commun import ecrire_image, lire_image, lire_json
+from commun import avancement, ecrire_image, lire_image, lire_json
 from scene import charger
 
 TEXELS_PAR_METRE = 160
@@ -117,7 +117,8 @@ def texturer(travail):
 
     travail.textures.mkdir(exist_ok=True)
     couvertures = []
-    for surface in scene["surfaces"]:
+    for rang, surface in enumerate(scene["surfaces"]):
+        avancement(rang, len(scene["surfaces"]), surface["nom"])
         image, couverture = texturer_surface(surface, vues, transfo, lire, profondeur)
         ecrire_image(travail.textures / f"{surface['nom']}.jpg", image, 85)
         if surface["type"] == "mur":

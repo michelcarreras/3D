@@ -1,5 +1,6 @@
 """Outils partagés : chemins du dossier de travail, lecture et écriture, messages."""
 import json
+import os
 from pathlib import Path
 
 import cv2
@@ -20,11 +21,29 @@ class Travail:
         self.textures = self.racine / "textures"          # textures.py
         self.etat = self.racine / "etat.json"             # principal.py
 
+    def avertir(self, message):
+        """Conseil à montrer à l'utilisateur, dans la fenêtre et dans le rapport."""
+        etat = lire_json(self.etat) if self.etat.exists() else {}
+        liste = etat.get("avertissements", [])
+        if message not in liste:
+            self.note(avertissements=[*liste, message])
+
     def note(self, **valeurs):
         """Ajoute des mesures au rapport."""
         etat = lire_json(self.etat) if self.etat.exists() else {}
         etat.update(valeurs)
         ecrire_json(self.etat, etat)
+
+
+def evenement(type_, **valeurs):
+    """Message pour l'interface : une ligne « @@ {json} » sur la sortie. Voir fiches/modules.md."""
+    if os.environ.get("E3D_SUIVI"):
+        print("@@ " + json.dumps({"type": type_, **valeurs}, ensure_ascii=False), flush=True)
+
+
+def avancement(fait, total, detail=""):
+    """Part accomplie de l'étape en cours."""
+    evenement("avancement", fraction=round(min(1.0, fait / max(total, 1)), 4), detail=detail)
 
 
 def copier_dossier(source, cible):

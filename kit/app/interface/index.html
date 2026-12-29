@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vidéo vers balade 3D</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<header>
+  <h1>Vidéo vers balade 3D</h1>
+  <p>Tout se calcule sur cet ordinateur.</p>
+</header>
+
+<div id="perdu" hidden>Le programme ne répond plus. Ferme cette fenêtre et relance LANCER.bat.</div>
+
+<main>
+  <div class="colonne">
+    <section>
+      <h2>Ta vidéo ou tes photos</h2>
+      <label id="zone" for="choix">
+        <strong>Dépose les fichiers ici</strong>
+        <span>ou clique pour les choisir (MP4, MOV, JPG)</span>
+      </label>
+      <input id="choix" type="file" multiple accept="video/*,image/*" hidden>
+      <div id="envoi" hidden><progress max="1" value="0"></progress><span></span></div>
+      <p id="avis" role="alert" hidden></p>
+      <div id="apercu" hidden>
+        <video controls muted playsinline preload="metadata" hidden></video>
+        <p id="sans-apercu" hidden>Pas d'aperçu possible pour ce format. Le calcul peut marcher quand même.</p>
+        <div id="photos" class="vignettes" hidden></div>
+        <p class="ligne"><span id="nom-depot"></span><button type="button" id="vider" class="lien">Retirer</button></p>
+      </div>
+      <details>
+        <summary>Comment filmer, surtout une petite pièce</summary>
+        <ul>
+          <li>Téléphone à l'horizontale, objectif normal (x1).</li>
+          <li>Dos près d'un mur, vise le mur d'en face, et fais le tour en marchant de côté.</li>
+          <li>Très lentement : une à deux minutes pour une pièce. Ne pivote pas sur place.</li>
+          <li>Garde un peu de sol et des meubles dans l'image. Évite de cadrer un mur nu seul.</li>
+          <li>Allume tout, ferme les portes, couvre les miroirs.</li>
+        </ul>
+      </details>
+    </section>
+
+    <section>
+      <h2>Comment calculer</h2>
+      <fieldset id="modes">
+        <label><input type="radio" name="mode" value="3" checked><span><b>Les deux, pour comparer</b>Plus long, deux balades à la fin.</span></label>
+        <label><input type="radio" name="mode" value="1"><span><b>Sans IA</b>De la géométrie seulement.</span></label>
+        <label><input type="radio" name="mode" value="2"><span><b>Avec IA locale</b>Un petit modèle estime les distances, sur ce PC.</span></label>
+      </fieldset>
+      <button type="button" id="lancer" class="fort" disabled>Lancer le calcul</button>
+    </section>
+
+    <section id="section-anciens" hidden>
+      <h2>Essais précédents</h2>
+      <select id="anciens"></select>
+    </section>
+  </div>
+
+  <div class="colonne large">
+    <p id="vide">Dépose une vidéo d'une pièce, puis lance le calcul. Marche lentement le long des murs en filmant le mur d'en face.</p>
+
+    <section id="suivi" hidden>
+      <h2 id="titre-suivi">Calcul en cours</h2>
+      <progress id="barre" max="1" value="0"></progress>
+      <p class="ligne"><span id="detail"></span><span id="temps"></span></p>
+      <ol id="etapes"></ol>
+      <p id="erreur" role="alert" hidden></p>
+      <button type="button" id="arreter">Arrêter</button>
+    </section>
+
+    <ul id="conseils"></ul>
+
+    <section id="section-resultats" hidden>
+      <h2>Résultats</h2>
+      <div id="resultats"></div>
+    </section>
+
+    <section id="visite" hidden>
+      <p class="ligne"><b id="titre-visite"></b><span><button type="button" id="grand">Plein écran</button> <button type="button" id="fermer-visite">Fermer</button></span></p>
+      <iframe id="balade" title="Balade dans la scène" allowfullscreen></iframe>
+    </section>
+
+    <section id="section-images" hidden>
+      <h2 id="titre-images">Images gardées</h2>
+      <div id="images" class="vignettes"></div>
+    </section>
+  </div>
+</main>
+<script src="page.js"></script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 """Module Images : extrait les images nettes d'une vidéo, ou prépare des photos."""
 import cv2
 
-from commun import EchecEtape, ecrire_image, lire_image
+from commun import EchecEtape, avancement, ecrire_image, lire_image
 
 VIDEOS = {".mp4", ".mov", ".m4v", ".avi", ".mkv", ".webm", ".3gp"}
 PHOTOS = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
@@ -22,6 +22,25 @@ def nettete(image):
     return float(cv2.Laplacian(gris, cv2.CV_64F).var())
 
 
+def controler(travail):
+    """Prévient quand les images ont peu de chances de donner un bon résultat."""
+    floues = sombres = debout = 0
+    fichiers = sorted(travail.images.glob("*.jpg"))
+    for fichier in fichiers:
+        image = lire_image(fichier)
+        floues += nettete(image) < 50
+        sombres += float(image.mean()) < 55
+        debout += image.shape[0] > image.shape[1]
+    total = len(fichiers)
+    travail.note(images_floues=floues)
+    if floues > 0.15 * total:
+        travail.avertir(f"{floues} images sur {total} sont floues. Avance plus lentement et allume davantage.")
+    if sombres > 0.25 * total:
+        travail.avertir("La vidéo est sombre. Filme de jour ou allume toutes les lumières.")
+    if debout > 0.5 * total:
+        travail.avertir("Le téléphone était tenu debout. À l'horizontale, chaque image montre plus de la pièce.")
+
+
 def depuis_video(chemin, sortie):
     video = cv2.VideoCapture(str(chemin))
     if not video.isOpened():
@@ -39,6 +58,8 @@ def depuis_video(chemin, sortie):
             if n > score:
                 meilleure, score = image, n
             rang += 1
+            if total and rang % 15 == 0:
+                avancement(rang, total, f"{ecrites} images gardées")
         if meilleure is not None and (not ok or rang % fenetre == 0):
             ecrites += 1
             ecrire_image(sortie / f"{ecrites:04d}.jpg", reduire(meilleure))
@@ -61,7 +82,8 @@ def preparer(sources, travail):
         travail.note(source="vidéo", duree_video_s=duree, images=nombre)
     else:
         nombre = 0
-        for photo in photos:
+        for rang, photo in enumerate(photos):
+            avancement(rang, len(photos), f"{nombre} images gardées")
             image = lire_image(photo)
             if image is None:
                 refuses.append(photo.name)
@@ -76,4 +98,5 @@ def preparer(sources, travail):
             f"Seulement {nombre} image(s) utilisable(s), il en faut au moins 12. "
             "Il faut une vidéo d'une trentaine de secondes ou plus, ou des photos en JPG (le format HEIC n'est pas lu)."
         )
+    controler(travail)
     print(f"{nombre} images gardées.")

@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 
 from balade import b64, page
-from commun import EchecEtape, copier_dossier, lire_image, lire_json
+from commun import EchecEtape, avancement, copier_dossier, lire_image, lire_json
 
 URL = "https://github.com/cdcseacave/openMVS/releases/download/v2.4.0/OpenMVS_Windows_x64.zip"
 EMPREINTE = "0c31660c15c9ebc4c106873cf67564d9570d404aef7a6403451da1b6178b2167"
@@ -61,6 +61,9 @@ def calculer(travail, moteurs):
 
     def outil(nom, *options, attendu):
         print(f"{nom}...", flush=True)
+        rang, libelle = {"InterfaceCOLMAP": (0, "préparation"), "DensifyPointCloud": (0.05, "distances (la plus longue)"),
+                         "ReconstructMesh": (0.7, "surface"), "TextureMesh": (0.8, "pose des images")}[nom]
+        avancement(rang, 1, libelle)
         r = subprocess.run([str(outils / f"{nom}.exe"), "-w", str(dossier), *options],
                            cwd=dossier, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            encoding="utf-8", errors="replace")

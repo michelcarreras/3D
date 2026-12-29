@@ -12,7 +12,21 @@ Lire cette fiche au lieu du code. Les modules ne communiquent que par les fichie
 | Formes | formes.py, scene.py | redresse/, nuage.npz s'il existe | scene.json |
 | Textures | textures.py | scene.json, redresse/ | textures/*.jpg |
 | Balade | balade.py, balade_modele.html, web/balade.js | scene.json, textures/ | balade.html (autonome) |
+| Fenêtre | interface/ | fichiers déposés | lance principal.py, affiche |
 | Détail (essai) | relief.py | redresse/, scene.json | relief/, balade-relief.html |
+
+## Interface (kit/app/interface/)
+Indépendante du calcul : elle n'importe aucun module de calcul. `fenetre.py` (serveur local 127.0.0.1, jeton dans
+l'adresse, affiché par Edge `--app`), `index.html`, `page.js`, `page.css`. LANCER.bat la démarre avec pythonw.
+Pour changer l'interface, lire seulement ce paragraphe et ce dossier ; pour le calcul, ignorer ce dossier.
+
+Contrat avec le calcul :
+- elle lance `principal.py --mode 1|2|3 fichiers...` ou `principal.py --relief <essai>` avec `E3D_SUIVI=1` ;
+- elle lit sur la sortie les lignes `@@ {json}` : `plan` (etapes : nom, mode, titre, poids), `essai` (dossier),
+  `etape` (nom, mode, etat debut|fin|echec, duree, message), `avancement` (fraction, detail), `resultat` ;
+- elle lit dans `resultats/<essai>/` : etat.json (mesures, avertissements), images/, redresse/images/,
+  balade.html, balade-relief.html, rapport.txt, rapport-relief.txt.
+Essayer : `python kit/app/interface/fenetre.py --sans-fenetre` affiche l'adresse à ouvrir.
 
 ## Les deux modes
 La présence de `profondeur/` suffit : formes.py utilise alors le nuage dense (mais garde les points mesurés pour
@@ -33,6 +47,10 @@ l'intérieur, devine). `depart` : x, z, cap. `points`, `couleurs` : nuage clairs
 - Les binaires OpenMVS 2.4.0 sont sans OpenCL et demandent le Visual C++ Redistributable.
 - TextureMesh 2.4.0 : avec l'harmonisation des raccords, de grandes plaques noires ; les deux options sont à 0.
 - TextureMesh écrit les textures du GLB dans des PNG à côté : relief.py les intègre à la page.
+
+## Retour du premier essai réel (29/12/2026, Windows 11 ARM, Snapdragon X, x64 émulé)
+Petite pièce, vidéo verticale, floue par endroits, murs unis : 47 images situées sur 125. D'où le second essai
+plus poussé (placement.py) et les avertissements. Pas de roue pycolmap pour Windows ARM.
 
 ## Essayer
 `pip install -r kit/app/requirements.txt`, puis `python tests/piece_synthese.py piece.mp4 [--nu]` et

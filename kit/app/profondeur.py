@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 import pycolmap
 
-from commun import EchecEtape, lire_image
+from commun import EchecEtape, avancement, lire_image
 from scene import charger
 
 URL = "https://github.com/fabio-sim/Depth-Anything-ONNX/releases/download/v2.0.0/depth_anything_v2_vits_dynamic.onnx"
@@ -26,7 +26,8 @@ def modele(moteurs):
         print("Téléchargement du modèle de profondeur (99 Mo, une seule fois)...", flush=True)
         chemin.parent.mkdir(exist_ok=True)
         partiel = chemin.with_suffix(".partiel")
-        urllib.request.urlretrieve(URL, partiel)
+        urllib.request.urlretrieve(URL, partiel, lambda blocs, bloc, total: blocs % 64 or avancement(
+            blocs * bloc, total, "téléchargement du modèle (une seule fois)"))
         if hashlib.sha256(partiel.read_bytes()).hexdigest() != EMPREINTE:
             partiel.unlink()
             raise EchecEtape("Le modèle téléchargé n'est pas celui attendu. Relance pour le télécharger de nouveau.")
@@ -152,6 +153,8 @@ def calculer(travail, moteurs):
     rng = np.random.default_rng(0)
     cartes, images, ecarts = {}, {}, []
     for rang, v in enumerate(vues, 1):
+        # Le dernier dixième de l'étape revient à l'assemblage du nuage.
+        avancement(rang - 1, len(vues) / 0.9, f"image {rang} sur {len(vues)}")
         image = lire_image(travail.redresse / "images" / v["nom"])
         pixels, distances = observations(rec, par_nom[v["nom"]])
         if len(distances) < 15:
@@ -174,6 +177,7 @@ def calculer(travail, moteurs):
             print(f"  {rang} images sur {len(vues)}", flush=True)
     if len(cartes) < 8:
         raise EchecEtape("Trop peu d'images ont pu être recalées pour l'estimation des distances.")
+    avancement(9, 10, "assemblage du nuage de points")
     points, couleurs = nuage_dense(vues, cartes, images)
     np.savez_compressed(travail.profondeur / "nuage.npz", points=points, couleurs=couleurs)
     travail.note(profondeurs_calees=len(cartes), ecart_profondeur=f"{np.median(ecarts):.1%}",

@@ -9,13 +9,14 @@ import ctypes
 import datetime
 import os
 import platform
+import re
 import subprocess
 import sys
 import time
 import traceback
 from pathlib import Path
 
-from commun import EchecEtape, Travail, copier_dossier, ecrire_json, lire_json
+from commun import EchecEtape, Travail, avancement, copier_dossier, ecrire_json, evenement, lire_json
 
 KIT = Path(__file__).resolve().parent.parent
 RESULTATS = KIT / "resultats"
@@ -57,9 +58,29 @@ def executer(nom, travail):
         relief.calculer(travail, KIT / "moteurs")
 
 
+# Part approximative de chaque étape dans la durée totale, pour la barre de progression.
+POIDS = {"images": 4, "placement": 70, "profondeur": 25, "formes": 4, "textures": 5, "balade": 1, "relief": 100}
+
+
+def suivre_colmap(ligne, travail):
+    """COLMAP dit où il en est dans son journal : on en tire l'avancement du placement."""
+    if m := re.search(r"Processed file \[(\d+)/(\d+)\]", ligne):
+        avancement(0.25 * int(m[1]) / int(m[2]), 1, f"points de repère, image {m[1]} sur {m[2]}")
+    elif m := re.search(r"Processing (?:image|block) \[(\d+)/(\d+)(?:, (\d+)/(\d+))?\]", ligne):
+        part = int(m[1]) / int(m[2])
+        if m[3]:  # comparaison de toutes les paires : blocs en deux dimensions
+            part = (int(m[1]) - 1 + int(m[3]) / int(m[4])) / int(m[2])
+        avancement(0.25 + 0.45 * part, 1, "comparaison des images")
+    elif m := re.search(r"num_reg_frames=(\d+)", ligne):
+        total = max(1, len(list(travail.images.glob("*.jpg"))))
+        avancement(0.7 + 0.3 * int(m[1]) / total, 1, f"prises de vue situées : {m[1]} sur {total}")
+
+
 def lancer(nom, travail):
     titre = ETAPES[nom]
+    mode = lire_json(travail.etat).get("mode", "") if travail.etat.exists() else ""
     print(f"\n--- {titre} ---", flush=True)
+    evenement("etape", nom=nom, mode=mode, etat="debut")
     debut = time.time()
     erreur = travail.racine / "erreur.txt"
     erreur.unlink(missing_ok=True)
@@ -70,16 +91,23 @@ def lancer(nom, travail):
             [sys.executable, "-u", str(Path(__file__).resolve()), "--etape", nom, str(travail.racine)],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
         for ligne in processus.stdout:
+            if ligne.startswith("@@ "):
+                print(ligne, end="", flush=True)
+                continue
             journal.write(ligne)
+            if nom == "placement" and os.environ.get("E3D_SUIVI"):
+                suivre_colmap(ligne, travail)
             # Les messages détaillés des moteurs restent dans le journal.
             if not ligne.startswith(("I2", "W2", "E2", "F2")) and "[App" not in ligne:
                 print(ligne, end="", flush=True)
         code = processus.wait()
     duree = time.time() - debut
     if code == 0:
+        evenement("etape", nom=nom, mode=mode, etat="fin", duree=round(duree))
         return dict(titre=titre, reussie=True, duree=duree, message="")
     message = erreur.read_text(encoding="utf-8") if erreur.exists() else f"arrêt brutal du moteur (code {code})"
     print(f"ÉCHEC : {message}")
+    evenement("etape", nom=nom, mode=mode, etat="echec", duree=round(duree), message=message)
     return dict(titre=titre, reussie=False, duree=duree, message=message)
 
 
@@ -122,7 +150,7 @@ LIBELLES = {
     "erreur_px": "Erreur moyenne (pixels)", "comparaison": "Comparaison", "sol": "Sol",
     "murs_trouves": "Murs trouvés", "murs_devines": "Murs devinés", "plafond": "Plafond",
     "emprise": "Taille estimée (hauteur du téléphone supposée : 1,45 m)", "murs_couverts": "Murs couverts par des photos",
-    "balade": "Fichier de balade", "mode": "Mode", "profondeurs_calees": "Images avec distances estimées",
+    "balade": "Fichier de balade", "images_floues": "Images floues", "morceaux": "Morceaux séparés trouvés", "mode": "Mode", "profondeurs_calees": "Images avec distances estimées",
     "ecart_profondeur": "Écart typique avec les points mesurés", "points_denses": "Points en relief estimés", "balade_mo": "Poids de la balade (Mo)", "relief_points": "Points du relief",
     "relief_faces": "Triangles du relief", "relief_mo": "Poids de la balade avec relief (Mo)",
 }
@@ -139,7 +167,9 @@ def rapport(travail, etapes, nom="rapport.txt"):
             lignes.append(f"        {e['message']}")
     etat = lire_json(travail.etat) if travail.etat.exists() else {}
     lignes += ["", "Mesures"]
-    lignes += [f"  {LIBELLES.get(k, k)} : {v}" for k, v in etat.items()]
+    lignes += [f"  {LIBELLES.get(k, k)} : {v}" for k, v in etat.items() if k != "avertissements"]
+    if etat.get("avertissements"):
+        lignes += ["", "À savoir"] + [f"  {a}" for a in etat["avertissements"]]
     echec = next((e for e in etapes if not e["reussie"]), None)
     if echec:
         fin = (travail.racine / "journal.txt").read_text(encoding="utf-8", errors="replace").splitlines()[-25:]
@@ -150,7 +180,7 @@ def rapport(travail, etapes, nom="rapport.txt"):
 
 
 def ouvrir(chemin):
-    if os.name == "nt":
+    if os.name == "nt" and not os.environ.get("E3D_SUIVI"):  # l'interface affiche elle-même
         os.startfile(chemin)  # noqa: S606
 
 
@@ -175,6 +205,7 @@ def terminer(travail, etapes):
     chemin = rapport(travail, etapes)
     print(f"\nRapport : {chemin}")
     reussi = etapes[-1]["reussie"]
+    evenement("resultat", dossier=travail.racine.name, reussi=reussi)
     if reussi:
         ouvrir(travail.racine / "balade.html")
     ouvrir(chemin)
@@ -209,8 +240,15 @@ def nouvel_essai(arguments):
     travail.racine.mkdir(parents=True)
     ecrire_json(travail.racine / "sources.json", [str(s) for s in sources])
     travail.note(mode=premier)
-    communes = derouler(travail, ("images", "placement"), [])
     suite = ("formes", "textures", "balade")
+    prevues = [(n, "avec IA locale" if mode == "2" else "sans IA") for n in ("images", "placement")]
+    if mode in ("1", "3"):
+        prevues += [(n, "sans IA") for n in suite]
+    if mode in ("2", "3"):
+        prevues += [(n, "avec IA locale") for n in ("profondeur", *suite)]
+    evenement("plan", etapes=[dict(nom=n, mode=m, titre=ETAPES[n], poids=POIDS[n]) for n, m in prevues])
+    evenement("essai", dossier=travail.racine.name)
+    communes = derouler(travail, ("images", "placement"), [])
     if mode == "2":
         return 0 if terminer(travail, derouler(travail, ("profondeur", *suite), communes)) else 1
     reussi = terminer(travail, derouler(travail, suite, list(communes)))
@@ -218,27 +256,33 @@ def nouvel_essai(arguments):
         # Les images et leur position sont les mêmes : on les reprend au lieu de tout refaire.
         second = Travail(RESULTATS / f"{nom}-avec-ia-locale")
         second.racine.mkdir()
+        evenement("essai", dossier=second.racine.name)
         for element in ("images", "redresse"):
             copier_dossier(travail.racine / element, second.racine / element)
         for element in ("etat.json", "journal.txt"):
             (second.racine / element).write_bytes((travail.racine / element).read_bytes())
         etat = lire_json(second.etat)
         garder = ("source", "duree_video_s", "images", "fichiers_ignores", "images_placees", "points",
-                  "erreur_px", "comparaison")
+                  "erreur_px", "comparaison", "images_floues", "morceaux", "avertissements")
         ecrire_json(second.etat, {"mode": "avec IA locale", **{k: etat[k] for k in garder if k in etat}})
         reussi = terminer(second, derouler(second, ("profondeur", *suite), list(communes))) and reussi
     return 0 if reussi else 1
 
 
-def relief_du_dernier():
-    essais = sorted((d for d in RESULTATS.glob("essai-*") if (d / "scene.json").exists()))
+def relief_du_dernier(dossier=None):
+    essais = sorted(d for d in RESULTATS.glob("essai-*") if (d / "scene.json").exists())
+    if dossier:
+        essais = [d for d in essais if d.name == dossier]
     if not essais:
         print("Aucun essai réussi pour l'instant. Lance d'abord LANCER.bat.")
         return 1
     travail = Travail(essais[-1])
+    evenement("plan", etapes=[dict(nom="relief", mode="", titre=ETAPES["relief"], poids=POIDS["relief"])])
+    evenement("essai", dossier=travail.racine.name)
     etape = lancer("relief", travail)
     chemin = rapport(travail, [etape], "rapport-relief.txt")
     print(f"\nRapport : {chemin}")
+    evenement("resultat", dossier=travail.racine.name, reussi=etape["reussie"])
     if etape["reussie"]:
         ouvrir(travail.racine / "balade-relief.html")
     ouvrir(chemin)
@@ -261,7 +305,9 @@ def main():
             (travail.racine / "erreur.txt").write_text(f"{type(e).__name__} : {e}", encoding="utf-8")
             sys.exit(3)
         return
-    sys.exit(relief_du_dernier() if arguments == ["--relief"] else nouvel_essai(arguments))
+    if arguments[:1] == ["--relief"]:
+        sys.exit(relief_du_dernier(*arguments[1:2]))
+    sys.exit(nouvel_essai(arguments))
 
 
 if __name__ == "__main__":
