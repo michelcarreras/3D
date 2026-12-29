@@ -1,6 +1,7 @@
 // Visite à hauteur d'yeux d'une scène : rectangles texturés (essai) ou maillage GLB (relief).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 const S = window.SCENE;
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -58,6 +59,19 @@ if (S.points && S.points.length) {
 
 if (S.titre) document.title = `Balade ${S.titre}`;
 
+// Un objet : on tourne autour au lieu de marcher. Il est posé à zéro et mesure 1 de haut.
+let orbite = null;
+if (S.orbite) {
+  const taille_ = Math.max(1, S.orbite.largeur);
+  camera.position.set(1.3 * taille_, 1.1 * taille_, 1.6 * taille_);
+  orbite = new OrbitControls(camera, renderer.domElement);
+  orbite.target.set(0, 0.45, 0);
+  orbite.autoRotate = true;
+  orbite.enableDamping = true;
+  orbite.addEventListener('start', () => { orbite.autoRotate = false; document.getElementById('aide').hidden = true; });
+  document.getElementById('aide').textContent = 'Glisse pour tourner autour, molette ou deux doigts pour zoomer.';
+}
+
 function bouton(texte, action, etat) {
   const b = document.createElement('button');
   b.textContent = texte;
@@ -68,7 +82,7 @@ function bouton(texte, action, etat) {
 let traverse = false;
 if (guides) bouton('Points calculés', () => (guides.visible = !guides.visible), false);
 if (murs.length) bouton('Traverser les murs', () => (traverse = !traverse), false);
-bouton('Revenir au départ', () => { depart(); });
+if (!S.orbite) bouton('Revenir au départ', () => { depart(); });
 
 let cap = 0, tangage = 0;
 function depart() {
@@ -76,7 +90,7 @@ function depart() {
   cap = S.depart.cap;
   tangage = 0;
 }
-depart();
+if (!S.orbite) depart();
 
 const touches = new Set();
 addEventListener('keydown', (e) => { touches.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); });
@@ -86,6 +100,7 @@ addEventListener('blur', () => touches.clear());
 const doigts = new Map();
 const toile = renderer.domElement;
 toile.addEventListener('pointerdown', (e) => {
+  if (S.orbite) return;
   const marche = e.pointerType === 'touch' && e.clientX < innerWidth / 2;
   doigts.set(e.pointerId, { marche, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
   toile.setPointerCapture(e.pointerId);
@@ -117,6 +132,7 @@ function repousser(p) {
 
 const horloge = new THREE.Timer();
 renderer.setAnimationLoop((temps) => {
+  if (orbite) { orbite.update(); renderer.render(scene, camera); return; }
   horloge.update(temps);
   const dt = Math.min(horloge.getDelta(), 0.05);
   const appui = (...c) => (c.some((k) => touches.has(k)) ? 1 : 0);
