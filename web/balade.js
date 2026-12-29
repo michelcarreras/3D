@@ -31,7 +31,9 @@ for (const s of S.surfaces || []) {
 }
 
 if (S.glb) {
-  new GLTFLoader().parse(octets(S.glb).buffer, '', (gltf) => {
+  const fichiers = new THREE.LoadingManager();
+  fichiers.setURLModifier((url) => S.images[url] || url);
+  new GLTFLoader(fichiers).parse(octets(S.glb).buffer, '', (gltf) => {
     gltf.scene.traverse((m) => {
       if (m.isMesh) m.material = new THREE.MeshBasicMaterial({ map: m.material.map, side: THREE.DoubleSide });
     });

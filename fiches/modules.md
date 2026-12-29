@@ -23,6 +23,8 @@ l'intérieur, devine). `depart` : x, z, cap. `points`, `couleurs` : nuage clairs
 - Chaque étape est un sous-processus : un plantage natif de COLMAP n'empêche pas le rapport.
 - web/balade.js est empaqueté dans kit/app/balade.js (`cd web && npm install && npm run build`).
 - Les binaires OpenMVS 2.4.0 sont sans OpenCL et demandent le Visual C++ Redistributable.
+- TextureMesh 2.4.0 : avec l'harmonisation des raccords, de grandes plaques noires ; les deux options sont à 0.
+- TextureMesh écrit les textures du GLB dans des PNG à côté : relief.py les intègre à la page.
 
 ## Essayer
 `pip install -r kit/app/requirements.txt`, puis `python tests/piece_synthese.py piece.mp4 [--nu]` et
