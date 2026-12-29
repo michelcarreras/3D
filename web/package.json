@@ -1,0 +1,12 @@
+{
+  "name": "balade",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "build": "esbuild balade.js --bundle --minify --format=iife --legal-comments=inline --outfile=../kit/app/balade.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "three": "0.188.0"
+  }
+}

@@ -1,0 +1,7 @@
+kit/moteurs/
+kit/resultats/
+kit/deposez-ici/*
+!kit/deposez-ici/LISEZ.txt
+node_modules/
+__pycache__/
+dist/

@@ -1,0 +1,29 @@
+ESSAI : DE LA VIDÉO À LA BALADE 3D
+
+1. Décompresse tout ce dossier, par exemple dans C:\3D. Évite OneDrive et les noms avec accents.
+2. Glisse ta vidéo sur LANCER.bat. (Ou mets-la dans « deposez-ici » et double-clique sur LANCER.bat.)
+3. Au premier lancement, les moteurs se téléchargent (environ 150 Mo). Ensuite, plus besoin d'internet.
+4. Attends. À la fin, la balade s'ouvre dans ton navigateur, avec un rapport.
+
+Si Windows affiche « Windows a protégé votre ordinateur » : « Informations complémentaires »,
+puis « Exécuter quand même ».
+
+MESURER-RELIEF.bat est facultatif : il calcule le relief complet du dernier essai, pour voir
+combien de temps ça prend sur ton PC. Ça peut durer longtemps. Il télécharge 22 Mo de plus.
+
+FILMER
+- Une seule pièce, une à deux minutes.
+- Marche lentement le long des murs en visant le mur d'en face. Ne pivote pas sur place.
+- Cadre le bas des murs et un peu de sol.
+- Allume tout. Sur un mur blanc et nu, colle quelques affiches ou feuilles imprimées.
+- Ferme la porte, évite les miroirs, personne dans le champ.
+
+RÉSULTATS
+Tout est dans « resultats », un dossier par essai : balade.html, rapport.txt, journal.txt.
+Pour demander une correction, copie le contenu de rapport.txt.
+La balade est un fichier unique, sans tes photos d'origine. Les images de ta pièce y sont
+visibles sur les murs : ne la mets en ligne que si ça te va.
+
+Pour tout effacer, supprime le dossier. Rien n'a été installé dans Windows.
+
+Logiciel libre (AGPL-3.0). Code : https://github.com/michelcarreras/3d

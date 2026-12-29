@@ -1,0 +1,29 @@
+# Modules du kit d'essai
+
+Lire cette fiche au lieu du code. Les modules ne communiquent que par les fichiers du dossier d'essai
+(`resultats/essai-AAAAMMJJ-HHMMSS/`, classe `Travail` dans `kit/app/commun.py`).
+
+| Module | Fichier | Entrée | Sortie |
+|---|---|---|---|
+| Enchaînement, rapport | principal.py | vidéo ou photos | rapport.txt, journal.txt, etat.json |
+| Images | images.py | sources.json | images/*.jpg (120 à 150, 1600 px) |
+| Placement | placement.py | images/ | redresse/ (images sans distorsion + sparse COLMAP) |
+| Formes | formes.py, scene.py | redresse/ | scene.json |
+| Textures | textures.py | scene.json, redresse/ | textures/*.jpg |
+| Balade | balade.py, balade_modele.html, web/balade.js | scene.json, textures/ | balade.html (autonome) |
+| Détail (essai) | relief.py | redresse/, scene.json | relief/, balade-relief.html |
+
+## scene.json
+Repère : y vers le haut, sol à y = 0, mètres supposés (téléphone à 1,45 m). `transfo` : M, origine, echelle,
+avec X_scène = echelle * (M X_colmap - origine). `surfaces` : rectangles (o coin haut gauche, u, v, n vers
+l'intérieur, devine). `depart` : x, z, cap. `points`, `couleurs` : nuage clairsemé.
+
+## Pièges
+- Pas de cv2.imread/imwrite : ils échouent sur les chemins accentués sous Windows (commun.lire_image).
+- Chaque étape est un sous-processus : un plantage natif de COLMAP n'empêche pas le rapport.
+- web/balade.js est empaqueté dans kit/app/balade.js (`cd web && npm install && npm run build`).
+- Les binaires OpenMVS 2.4.0 sont sans OpenCL et demandent le Visual C++ Redistributable.
+
+## Essayer
+`pip install -r kit/app/requirements.txt`, puis `python tests/piece_synthese.py piece.mp4 [--nu]` et
+`python kit/app/principal.py piece.mp4`. Pièce attendue : 5 m x 4 m x 2,5 m, 4 murs trouvés (3 avec --nu).
