@@ -21,7 +21,7 @@ jobs:
           FTP_PASS: ${{ secrets.FTP_PASS }}
         run: |
           pip install -q paramiko==4.0.0
-          python3 -I outils/envoyer_page.py
+          python3 outils/envoyer_page.py
       - name: Vérifier l'adresse publique
         run: |
           curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 https://tarkalys.com/3d -o /tmp/enligne.html
