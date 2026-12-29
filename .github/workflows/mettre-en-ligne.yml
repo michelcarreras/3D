@@ -22,6 +22,6 @@ jobs:
         run: python3 -I outils/envoyer_page.py
       - name: Vérifier l'adresse publique
         run: |
-          curl -fsSL --retry 3 https://tarkalys.com/3d -o /tmp/enligne.html
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 https://tarkalys.com/3d -o /tmp/enligne.html
           cmp /tmp/enligne.html site/index.html
           echo "https://tarkalys.com/3d sert bien la page."
