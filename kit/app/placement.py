@@ -3,7 +3,7 @@ import shutil
 
 import pycolmap
 
-from commun import EchecEtape, avancement, ecrire_json, lire_json
+from commun import EchecEtape, avancement
 
 
 def _dernier_point(instantanes):
@@ -20,54 +20,34 @@ def _dernier_point(instantanes):
     return max(lus, default=(0, None))
 
 
-def _calculer(travail, exhaustif, pousse=False):
-    """Une passe complète. Relancée après une interruption, elle garde ce qui est déjà fait : COLMAP saute
-    les images et les paires déjà en base, et les positions repartent du dernier état intermédiaire."""
-    suivi, instantanes = travail.racine / "placement.json", travail.racine / "instantanes"
-    etat = lire_json(suivi) if suivi.exists() else {}
-    passe = 2 if pousse else 1
-    if etat.get("passe") != passe:
-        for chemin in (travail.base, instantanes):
-            if chemin.is_dir():
-                shutil.rmtree(chemin)
-            elif chemin.exists():
-                chemin.unlink()
-        ecrire_json(suivi, {**etat, "passe": passe})
+def _reglages(instantanes):
+    """Ajustements globaux moins fréquents et plus courts : bien plus rapide, pour un écart à peine mesurable."""
+    r = pycolmap.IncrementalPipelineOptions()
+    r.snapshot_path = instantanes
+    r.snapshot_frames_freq = 10
+    r.ba_global_frames_ratio = 1.4
+    r.ba_global_points_ratio = 1.4
+    r.ba_global_max_num_iterations = 30
+    r.ba_global_max_refinements = 2
+    r.ba_local_max_num_iterations = 12
+    r.ba_local_max_refinements = 1
+    r.mapper.ba_local_num_images = 4
+    return r
+
+
+def _positions(travail, depart=None):
     if travail.modeles.exists():
         shutil.rmtree(travail.modeles)
     travail.modeles.mkdir(parents=True)
+    instantanes = travail.racine / "instantanes"
     instantanes.mkdir(exist_ok=True)
-
-    lecture = pycolmap.ImageReaderOptions()
-    lecture.camera_model = "SIMPLE_RADIAL"
-    extraction = pycolmap.FeatureExtractionOptions()
-    extraction.sift.max_num_features = 4096
-    comparaison = pycolmap.FeatureMatchingOptions()
-    if pousse:  # second essai : on cherche aussi les repères à peine visibles (murs presque unis, flou)
-        extraction.sift.max_num_features = 8192
-        extraction.sift.peak_threshold = 0.004
-        comparaison.guided_matching = True
-    # La vidéo et un même téléphone n'ont qu'un objectif ; des photos peuvent mélanger les zooms.
-    mode = pycolmap.CameraMode.SINGLE if travail.source_video else pycolmap.CameraMode.AUTO
-    print("Recherche des points de repère dans chaque image...")
-    pycolmap.extract_features(travail.base, travail.images, camera_mode=mode,
-                              reader_options=lecture, extraction_options=extraction)
-    print("Comparaison des images entre elles...")
-    if exhaustif:
-        pycolmap.match_exhaustive(travail.base, matching_options=comparaison)
-    else:
-        paires = pycolmap.SequentialPairingOptions()
-        paires.overlap = 12
-        paires.quadratic_overlap = True
-        pycolmap.match_sequential(travail.base, matching_options=comparaison, pairing_options=paires)
-    print("Calcul des positions de prise de vue...")
-    reglages = pycolmap.IncrementalPipelineOptions()
-    reglages.snapshot_path = instantanes
-    reglages.snapshot_frames_freq = 10
-    deja, depart = _dernier_point(instantanes)
+    reglages = _reglages(instantanes)
+    deja, reprise = _dernier_point(instantanes)
+    if reprise is not None:
+        print(f"Reprise avec {deja} prises de vue déjà situées.")
+        depart = reprise
     modeles = None
     if depart is not None:
-        print(f"Reprise avec {deja} prises de vue déjà situées.")
         modeles = pycolmap.incremental_mapping(travail.base, travail.images, travail.modeles, reglages,
                                                input_path=depart)
     if not modeles:
@@ -79,31 +59,66 @@ def _calculer(travail, exhaustif, pousse=False):
     return max(modeles.values(), key=lambda m: m.num_reg_images())
 
 
+def _comparer(travail, couples, comparaison=None):
+    liste = travail.racine / "paires.txt"
+    liste.write_text("".join(f"{a} {b}\n" for a, b in couples), encoding="utf-8")
+    paires = pycolmap.ImportedPairingOptions()
+    paires.match_list_path = liste
+    pycolmap.match_image_pairs(travail.base, matching_options=comparaison or pycolmap.FeatureMatchingOptions(),
+                               pairing_options=paires)
+
+
+def _rattraper(travail, modele):
+    """Compare chaque image non située à un échantillon des images situées, puis reprend le calcul là où il
+    en est. Bien moins long que de tout recommencer en comparant toutes les paires."""
+    noms = sorted(p.name for p in travail.images.glob("*.jpg"))
+    situees = sorted(modele.images[i].name for i in modele.reg_image_ids())
+    perdues = [n for n in noms if n not in set(situees)]
+    temoins = situees[::max(1, len(situees) // 25)]
+    comparaison = pycolmap.FeatureMatchingOptions()
+    comparaison.guided_matching = True
+    _comparer(travail, [(a, b) for a in perdues for b in temoins], comparaison)
+    depart = travail.racine / "premier_essai"
+    depart.mkdir(exist_ok=True)
+    modele.write(depart)
+    second = _positions(travail, depart)
+    return second if second is not None and second.num_reg_images() > modele.num_reg_images() else modele
+
+
 def placer(travail, source_video):
-    travail.source_video = source_video
+    """Relancée après une interruption, l'étape garde ce qui est fait : COLMAP saute les images et les paires
+    déjà en base, et les positions repartent du dernier état intermédiaire."""
     travail.morceaux = []
     total = len(list(travail.images.glob("*.jpg")))
-    exhaustif = not source_video or total <= 50
-    suivi, premier = travail.racine / "placement.json", travail.racine / "premier_essai"
-    etat = lire_json(suivi) if suivi.exists() else {}
-    deja_pousse = etat.get("passe") == 2  # interrompu pendant le second essai : le premier est acquis
-    modele = None if deja_pousse else _calculer(travail, exhaustif)
-    if deja_pousse or modele is None or modele.num_reg_images() < 0.8 * total:
-        print("Trop d'images perdues, nouvel essai plus poussé (plus long)...")
-        avancement(0, 1, "second essai, plus poussé et plus long")
-        if not deja_pousse:
-            score = 0
-            if modele is not None:
-                premier.mkdir(exist_ok=True)
-                modele.write(premier)
-                score = modele.num_reg_images()
-            etat = dict(passe=1, score=score, morceaux=travail.morceaux)
-            ecrire_json(suivi, etat)
-        second = _calculer(travail, True, pousse=True)
-        if etat.get("score") and (second is None or second.num_reg_images() < etat["score"]):
-            second, travail.morceaux = pycolmap.Reconstruction(premier), etat["morceaux"]
-        modele = second
-        exhaustif = True
+    exhaustif = not source_video or total <= 40
+
+    lecture = pycolmap.ImageReaderOptions()
+    lecture.camera_model = "SIMPLE_RADIAL"
+    extraction = pycolmap.FeatureExtractionOptions()
+    extraction.max_image_size = 1280
+    extraction.sift.max_num_features = 2500
+    # La vidéo et un même téléphone n'ont qu'un objectif ; des photos peuvent mélanger les zooms.
+    mode = pycolmap.CameraMode.SINGLE if source_video else pycolmap.CameraMode.AUTO
+    print("Recherche des points de repère dans chaque image...")
+    pycolmap.extract_features(travail.base, travail.images, camera_mode=mode,
+                              reader_options=lecture, extraction_options=extraction)
+    print("Comparaison des images entre elles...")
+    if exhaustif:
+        pycolmap.match_exhaustive(travail.base)
+    else:
+        paires = pycolmap.SequentialPairingOptions()
+        paires.overlap = 8
+        paires.quadratic_overlap = True
+        pycolmap.match_sequential(travail.base, pairing_options=paires)
+        # Une image sur huit comparée à toutes les autres du même échantillon : retrouve les endroits revus.
+        noms = sorted(p.name for p in travail.images.glob("*.jpg"))[::8]
+        _comparer(travail, [(a, b) for i, a in enumerate(noms) for b in noms[i + 1:]])
+    print("Calcul des positions de prise de vue...")
+    modele = _positions(travail)
+    if modele is not None and not exhaustif and 8 <= modele.num_reg_images() < 0.8 * total:
+        print(f"{total - modele.num_reg_images()} images non situées, rattrapage...")
+        avancement(0.7, 1, "rattrapage des images non situées")
+        modele = _rattraper(travail, modele)
     if modele is None or modele.num_reg_images() < 8:
         raise EchecEtape(
             "Le logiciel n'arrive pas à situer les images. Causes habituelles : murs unis sans repères, "

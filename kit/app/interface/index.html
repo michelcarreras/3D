@@ -18,6 +18,14 @@
 <main>
   <div class="colonne">
     <section>
+      <h2>Qu'est-ce que tu filmes ?</h2>
+      <fieldset id="sujets">
+        <label><input type="radio" name="sujet" value="lieu" checked><span><b>Un lieu</b>Une pièce, pour s'y promener.</span></label>
+        <label><input type="radio" name="sujet" value="objet"><span><b>Un objet</b>Filmé en tournant autour, pour l'imprimante 3D. Expérimental.</span></label>
+      </fieldset>
+    </section>
+
+    <section>
       <h2>Ta vidéo ou tes photos</h2>
       <label id="zone" for="choix">
         <strong>Dépose les fichiers ici</strong>
@@ -32,7 +40,16 @@
         <div id="photos" class="vignettes" hidden></div>
         <p class="ligne"><span id="nom-depot"></span><button type="button" id="vider" class="lien">Retirer</button></p>
       </div>
-      <details>
+      <details class="pour-objet" hidden>
+        <summary>Comment filmer un objet</summary>
+        <ul>
+          <li>Pose-le sur un support à motifs (journal, nappe imprimée), pas une table unie.</li>
+          <li>Fais un tour complet, lentement, un peu au-dessus, puis un second tour plus haut.</li>
+          <li>L'objet reste immobile. C'est toi qui tournes, pas lui.</li>
+          <li>Lumière douce. Le brillant, le transparent et le tout lisse sortent mal.</li>
+        </ul>
+      </details>
+      <details class="pour-lieu">
         <summary>Comment filmer, surtout une petite pièce</summary>
         <ul>
           <li>Téléphone à l'horizontale, objectif normal (x1).</li>
@@ -45,12 +62,19 @@
     </section>
 
     <section>
-      <h2>Comment calculer</h2>
-      <fieldset id="modes">
-        <label><input type="radio" name="mode" value="3" checked><span><b>Les deux, pour comparer</b>Plus long, deux balades à la fin.</span></label>
-        <label><input type="radio" name="mode" value="1"><span><b>Sans IA</b>De la géométrie seulement.</span></label>
-        <label><input type="radio" name="mode" value="2"><span><b>Avec IA locale</b>Un petit modèle estime les distances, sur ce PC.</span></label>
-      </fieldset>
+      <div class="pour-lieu">
+        <h2>Comment calculer</h2>
+        <fieldset id="modes">
+          <label><input type="radio" name="mode" value="2" checked><span><b>Avec IA locale</b>Donne le volume : poutres, meubles, pentes.</span></label>
+          <label><input type="radio" name="mode" value="1"><span><b>Sans IA</b>Murs et sol à plat seulement.</span></label>
+          <label><input type="radio" name="mode" value="3"><span><b>Les deux, pour comparer</b>Un peu plus long.</span></label>
+        </fieldset>
+      </div>
+      <div class="pour-objet" hidden>
+        <h2>Sa taille</h2>
+        <label id="champ-hauteur">Hauteur réelle en cm <input type="text" id="hauteur" inputmode="decimal" size="6"></label>
+        <p class="note">La vidéo ne donne pas l'échelle. Sans mesure, le fichier fera 10 cm de haut.</p>
+      </div>
       <button type="button" id="lancer" class="fort" disabled>Lancer le calcul</button>
       <div id="reprise" hidden>
         <p></p>

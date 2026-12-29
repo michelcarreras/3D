@@ -1,9 +1,11 @@
-ESSAI : DE LA VIDÉO À LA BALADE 3D
+ESSAI : DE LA VIDÉO À LA 3D
 
 1. Décompresse tout ce dossier, par exemple dans C:\3D. Évite OneDrive et les noms avec accents.
 2. Double-clique sur LANCER.bat. Au premier lancement, les moteurs se téléchargent (environ 170 Mo).
-3. Une fenêtre s'ouvre. Dépose ta vidéo, choisis le mode, lance le calcul.
-4. À la fin, clique sur « Se promener ».
+3. Une fenêtre s'ouvre. Choisis « un lieu » ou « un objet », dépose ta vidéo, lance le calcul.
+4. À la fin, clique sur « Se promener en volume » ou « Voir l'objet ».
+
+Tu peux interrompre, fermer la fenêtre ou éteindre le PC : « Reprendre ce calcul » continue là où c'était.
 
 Si tu avais déjà une version précédente, copie son dossier « moteurs » dans le nouveau : rien à retélécharger.
 
@@ -14,7 +16,16 @@ SANS IA OU AVEC IA
 Sans IA : les murs viennent uniquement des points repérés d'une image à l'autre.
 Avec IA : un petit modèle (Depth Anything V2 Small) estime en plus la distance de chaque pixel. Il tourne
 sur ton PC, rien n'est envoyé. Il aide à deviner les surfaces unies et à ne pas coller les meubles sur le sol,
-sans toujours y arriver. Au premier usage il se télécharge (99 Mo) ; ensuite, plus besoin d'internet.
+sans toujours y arriver. C'est aussi elle qui donne le volume (poutres, meubles, pentes).
+Au premier usage le modèle (99 Mo) et l'outil qui pose les photos (22 Mo) se téléchargent ; ensuite, plus
+besoin d'internet.
+
+FILMER UN OBJET (expérimental)
+- Pose-le sur un support à motifs, pas une table unie, et ne le bouge plus.
+- Un tour complet lentement, un peu au-dessus, puis un second tour plus haut.
+- Saisis sa hauteur réelle en cm : la vidéo ne donne pas l'échelle.
+- Le fichier objet.stl, dans le dossier de l'essai, est prêt pour l'imprimante 3D. Le dessous est plat.
+- Le brillant, le transparent et le tout lisse sortent mal.
 
 FILMER (surtout une petite pièce)
 - Téléphone à l'horizontale, objectif normal (x1).
@@ -24,12 +35,10 @@ FILMER (surtout une petite pièce)
 - Allume tout, ferme les portes, couvre les miroirs.
 
 RÉSULTATS
-Tout est dans « resultats » : un dossier par essai et par mode (balade.html, rapport.txt, journal.txt).
+Tout est dans « resultats » : un dossier par essai et par mode (balade-volume.html, balade.html, rapport.txt, journal.txt).
 Pour demander une correction, clique sur « Copier le rapport » et colle-le.
 La balade est un fichier unique, sans tes photos d'origine. Les images de ta pièce y sont
 visibles sur les murs : ne la mets en ligne que si ça te va.
-
-« Calculer le relief » est facultatif : relief complet du lieu, beaucoup plus long (22 Mo à télécharger).
 
 Si la fenêtre ne s'ouvre pas, le fichier moteurs\fenetre.log dit pourquoi.
 

@@ -2,3 +2,5 @@ numpy==2.6.0
 opencv-python-headless==5.1.0.95
 pycolmap==4.2.1
 onnxruntime==1.32.0
+PyMCubes==0.1.6
+fast-simplification==0.2.0

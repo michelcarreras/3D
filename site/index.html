@@ -23,20 +23,23 @@
 <body>
 <main>
   <h1>Filme une pièce, puis promène-toi dedans.</h1>
-  <p>Ton PC retrouve le sol et les murs à partir de la vidéo, pose tes images dessus, et ouvre une visite à hauteur d'yeux dans le navigateur. Tout se calcule chez toi.</p>
+  <p>Ton PC reconstitue la pièce en volume à partir de la vidéo, pose tes images dessus, et ouvre une visite à hauteur d'yeux dans le navigateur. Tout se calcule chez toi.</p>
   <p><a class="bouton" href="https://github.com/michelcarreras/3d/raw/claude/project-thread-tut46a/telechargement/kit-essai-3d.zip">Télécharger pour Windows</a></p>
-  <p class="petit">Version d'essai, gratuite. Windows 10 ou 11, 64 bits. Petit fichier zip ; les moteurs se téléchargent au premier lancement (environ 170 Mo, plus 99 Mo pour l'IA si tu la choisis).</p>
+  <p class="petit">Version d'essai, gratuite. Windows 10 ou 11, 64 bits. Petit fichier zip ; les moteurs se téléchargent au premier lancement (environ 200 Mo, plus 120 Mo pour le volume).</p>
 
   <h2>Comment faire</h2>
   <ol>
     <li>Télécharge le zip et décompresse-le, par exemple dans <code>C:\3D</code>.</li>
     <li>Filme ta pièce pendant une à deux minutes, téléphone à l'horizontale.</li>
-    <li>Double-clique sur <code>LANCER.bat</code>. Une fenêtre s'ouvre : dépose la vidéo, choisis avec ou sans IA, lance.</li>
+    <li>Double-clique sur <code>LANCER.bat</code>. Une fenêtre s'ouvre : choisis un lieu ou un objet, dépose la vidéo, lance.</li>
   </ol>
   <p>Windows affichera peut-être « Windows a protégé votre ordinateur », parce que le programme n'est pas signé. Clique sur « Informations complémentaires », puis sur « Exécuter quand même ».</p>
 
-  <h2>Avec ou sans IA, à toi de voir</h2>
-  <p>Sans IA, les murs viennent uniquement de la géométrie : des points repérés d'une image à l'autre. Avec IA, un petit modèle installé sur ton PC estime en plus les distances, ce qui aide sur les surfaces unies et pour les meubles. Rien n'est envoyé sur internet dans les deux cas. Tu peux lancer les deux et comparer.</p>
+  <h2>Des objets aussi, pour l'imprimante 3D</h2>
+  <p>Expérimental. Pose l'objet sur un journal ou une nappe à motifs, fais-en le tour deux fois en filmant, et saisis sa hauteur en centimètres. Tu obtiens une vue 3D à faire tourner et un fichier STL. Le dessous est plat, et ce qui brille ou se voit à travers sort mal.</p>
+
+  <h2>Avec ou sans IA</h2>
+  <p>Sans IA, les murs viennent uniquement de la géométrie : des points repérés d'une image à l'autre. Avec IA, un petit modèle installé sur ton PC estime en plus les distances, ce qui donne le volume : poutres, meubles, plafonds en pente. Rien n'est envoyé sur internet dans les deux cas. Tu peux lancer les deux et comparer.</p>
 
   <h2>Pour que ça marche</h2>
   <ul>
@@ -47,7 +50,7 @@
   </ul>
 
   <h2>Ce qu'il faut savoir</h2>
-  <p>C'est un essai. Les meubles apparaissent aplatis sur le sol et les murs, les miroirs et les vitres trompent le calcul, et les dimensions ne sont qu'approximatives.</p>
+  <p>C'est un essai. Les formes sortent arrondies et peuvent avoir des trous, les miroirs et les vitres trompent le calcul, et les dimensions ne sont qu'approximatives.</p>
   <p>Rien n'est installé dans Windows : supprime le dossier et il ne reste rien. Une fois les moteurs et le modèle téléchargés, internet n'est plus nécessaire.</p>
 
   <h2>Code source</h2>

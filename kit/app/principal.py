@@ -2,7 +2,7 @@
 
 Usage : principal.py [--mode 1|2|3] [vidéo ou photos...]   (sans argument : le dossier deposez-ici)
         1 = sans IA, 2 = avec IA locale, 3 = les deux (sinon la question est posée)
-        principal.py --relief               (calcul du relief sur le dernier essai)
+        principal.py --objet [--hauteur cm] [vidéo ou photos...]   (un petit objet filmé en tournant autour)
         principal.py --reprendre <essai>    (continue un essai interrompu)
 Chaque étape tourne dans son propre processus : si un moteur plante, le rapport est quand même écrit.
 """
@@ -31,7 +31,8 @@ ETAPES = {
     "formes": "Sol et murs",
     "textures": "Photos sur les surfaces",
     "balade": "Page de balade",
-    "relief": "Calcul du relief",
+    "volume": "Volume",
+    "habillage": "Photos sur le volume",
 }
 
 
@@ -56,13 +57,17 @@ def executer(nom, travail):
     elif nom == "balade":
         import balade
         balade.exporter(travail, travail.racine / "balade.html")
-    elif nom == "relief":
-        import relief
-        relief.calculer(travail, KIT / "moteurs")
+    elif nom == "volume":
+        import volume
+        volume.construire(travail)
+    elif nom == "habillage":
+        import habillage
+        habillage.calculer(travail, KIT / "moteurs")
 
 
 # Part approximative de chaque étape dans la durée totale, pour la barre de progression.
-POIDS = {"images": 4, "placement": 70, "profondeur": 25, "formes": 4, "textures": 5, "balade": 1, "relief": 100}
+POIDS = {"images": 4, "placement": 55, "profondeur": 25, "formes": 2, "textures": 3, "balade": 1,
+         "volume": 5, "habillage": 10}
 
 
 def suivre_colmap(ligne, travail):
@@ -160,7 +165,9 @@ LIBELLES = {
     "emprise": "Taille estimée (hauteur du téléphone supposée : 1,45 m)", "murs_couverts": "Murs couverts par des photos",
     "balade": "Fichier de balade", "images_floues": "Images floues", "morceaux": "Morceaux séparés trouvés", "mode": "Mode", "profondeurs_calees": "Images avec distances estimées",
     "ecart_profondeur": "Écart typique avec les points mesurés", "points_denses": "Points en relief estimés", "balade_mo": "Poids de la balade (Mo)", "relief_points": "Points du relief",
-    "relief_faces": "Triangles du relief", "relief_mo": "Poids de la balade avec relief (Mo)",
+    "volume": "Volume", "volume_mo": "Poids de la balade en volume (Mo)", "support": "Support de l'objet",
+    "dimensions": "Dimensions de l'objet", "volume_cm3": "Matière (cm³)", "stl": "Fichier pour l'imprimante 3D",
+    "objet": "Objet", "hauteur_cm": "Hauteur saisie (cm)",
 }
 
 
@@ -215,7 +222,8 @@ def terminer(travail, etapes):
     reussi = etapes[-1]["reussie"]
     evenement("resultat", dossier=travail.racine.name, reussi=reussi)
     if reussi:
-        ouvrir(travail.racine / "balade.html")
+        volume = travail.racine / "balade-volume.html"
+        ouvrir(volume if volume.exists() else travail.racine / "balade.html")
     ouvrir(chemin)
     return reussi
 
@@ -223,8 +231,9 @@ def terminer(travail, etapes):
 # Ce qu'un essai a déjà fait est noté dans reprise.json, pour pouvoir le continuer après une interruption
 # ou une extinction du PC, et pour ne pas resituer deux fois les images de la même vidéo.
 SUITE = ("formes", "textures", "balade")
+VOLUME = ("volume", "habillage")
 COMMUNES = ("images", "placement")
-GARDER = ("source", "duree_video_s", "images", "fichiers_ignores", "images_placees", "points",
+GARDER = ("objet", "hauteur_cm", "source", "duree_video_s", "images", "fichiers_ignores", "images_placees", "points",
           "erreur_px", "comparaison", "images_floues", "morceaux", "avertissements")
 
 
@@ -274,15 +283,14 @@ def poursuivre(premier):
     reprise = reprise_de(premier.racine)
     mode = reprise["mode"]
     nom_premier = lire_json(premier.etat)["mode"]
-    prevues = [(n, nom_premier) for n in COMMUNES]
-    if mode in ("1", "3"):
-        prevues += [(n, "sans IA") for n in SUITE]
-    if mode in ("2", "3"):
-        prevues += [(n, "avec IA locale") for n in ("profondeur", *SUITE)]
+    avec_ia = ("profondeur", *SUITE, *VOLUME)
+    suite = {"1": SUITE, "2": avec_ia, "3": SUITE, "objet": ("profondeur", *VOLUME)}[mode]
+    prevues = [(n, nom_premier) for n in (*COMMUNES, *suite)]
+    if mode == "3":
+        prevues += [(n, "avec IA locale") for n in avec_ia]
     evenement("plan", etapes=[dict(nom=n, mode=m, titre=ETAPES[n], poids=POIDS[n]) for n, m in prevues])
     evenement("essai", dossier=premier.racine.name)
     communes = suivant(premier, COMMUNES, [], reprise, premier)
-    suite = ("profondeur", *SUITE) if mode == "2" else SUITE
     reussi = terminer(premier, suivant(premier, suite, list(communes), reprise, premier))
     if mode == "3" and communes[-1]["reussie"]:
         # Les images et leur position sont les mêmes : on les reprend au lieu de tout refaire.
@@ -293,7 +301,7 @@ def poursuivre(premier):
             ecrire_json(second.racine / "reprise.json", {"de": premier.racine.name})
             reprise["faites"][f"{second.racine.name}:copie"] = 0
             ecrire_json(premier.racine / "reprise.json", reprise)
-        reussi = terminer(second, suivant(second, ("profondeur", *SUITE), list(communes), reprise, premier)) and reussi
+        reussi = terminer(second, suivant(second, avec_ia, list(communes), reprise, premier)) and reussi
     reprise["fini"] = reussi
     ecrire_json(premier.racine / "reprise.json", reprise)
     return 0 if reussi else 1
@@ -321,9 +329,13 @@ def deja_situees(empreinte, sauf):
 
 
 def nouvel_essai(arguments):
-    mode = None
+    mode, hauteur = None, None
     if arguments[:1] == ["--mode"]:
         mode, arguments = arguments[1], arguments[2:]
+    elif arguments[:1] == ["--objet"]:
+        mode, arguments = "objet", arguments[1:]
+        if arguments[:1] == ["--hauteur"]:
+            hauteur, arguments = float(arguments[1]), arguments[2:]
     sources = [Path(a).resolve() for a in arguments]
     if len(sources) == 1 and sources[0].is_dir():
         sources = sorted(sources[0].iterdir())
@@ -335,7 +347,7 @@ def nouvel_essai(arguments):
         return 1
     mode = mode or choisir_mode()
     nom = f"essai-{datetime.datetime.now():%Y%m%d-%H%M%S}"
-    premier = "avec IA locale" if mode == "2" else "sans IA"
+    premier = {"2": "avec IA locale", "objet": "objet"}.get(mode, "sans IA")
     travail = Travail(RESULTATS / f"{nom}-{premier.replace(' ', '-').lower()}")
     travail.racine.mkdir(parents=True)
     ecrire_json(travail.racine / "sources.json", [str(s) for s in sources])
@@ -348,6 +360,7 @@ def nouvel_essai(arguments):
             reprise["faites"][f"{travail.racine.name}:{n}"] = sa_reprise["faites"][f"{ancien.racine.name}:{n}"]
     else:
         travail.note(mode=premier)
+    travail.note(mode=premier, **({"objet": True, "hauteur_cm": hauteur} if mode == "objet" else {"objet": False}))
     ecrire_json(travail.racine / "reprise.json", reprise)
     return poursuivre(travail)
 
@@ -361,26 +374,6 @@ def reprendre(nom):
         print("Cet essai ne peut pas être repris.")
         return 1
     return poursuivre(Travail(dossier))
-
-
-def relief_du_dernier(dossier=None):
-    essais = sorted(d for d in RESULTATS.glob("essai-*") if (d / "scene.json").exists())
-    if dossier:
-        essais = [d for d in essais if d.name == dossier]
-    if not essais:
-        print("Aucun essai réussi pour l'instant. Lance d'abord LANCER.bat.")
-        return 1
-    travail = Travail(essais[-1])
-    evenement("plan", etapes=[dict(nom="relief", mode="", titre=ETAPES["relief"], poids=POIDS["relief"])])
-    evenement("essai", dossier=travail.racine.name)
-    etape = lancer("relief", travail)
-    chemin = rapport(travail, [etape], "rapport-relief.txt")
-    print(f"\nRapport : {chemin}")
-    evenement("resultat", dossier=travail.racine.name, reussi=etape["reussie"])
-    if etape["reussie"]:
-        ouvrir(travail.racine / "balade-relief.html")
-    ouvrir(chemin)
-    return 0 if etape["reussie"] else 1
 
 
 def main():
@@ -399,8 +392,6 @@ def main():
             (travail.racine / "erreur.txt").write_text(f"{type(e).__name__} : {e}", encoding="utf-8")
             sys.exit(3)
         return
-    if arguments[:1] == ["--relief"]:
-        sys.exit(relief_du_dernier(*arguments[1:2]))
     if arguments[:1] == ["--reprendre"]:
         sys.exit(reprendre(arguments[1]))
     sys.exit(nouvel_essai(arguments))

@@ -13,7 +13,8 @@ Lire cette fiche au lieu du code. Les modules ne communiquent que par les fichie
 | Textures | textures.py | scene.json, redresse/ | textures/*.jpg |
 | Balade | balade.py, balade_modele.html, web/balade.js | scene.json, textures/ | balade.html (autonome) |
 | Fenêtre | interface/ | fichiers déposés | lance principal.py, affiche |
-| Détail (essai) | relief.py | redresse/, scene.json | relief/, balade-relief.html |
+| Volume | volume.py | profondeur/, redresse/, scene.json | volume/maillage.ply, repere.json, objet.stl |
+| Habillage | habillage.py | volume/, redresse/ | balade-volume.html (OpenMVS TextureMesh) |
 
 ## Interface (kit/app/interface/)
 Indépendante du calcul : elle n'importe aucun module de calcul. `fenetre.py` (serveur local 127.0.0.1, jeton dans
@@ -21,11 +22,11 @@ l'adresse, affiché par Edge `--app`), `index.html`, `page.js`, `page.css`. LANC
 Pour changer l'interface, lire seulement ce paragraphe et ce dossier ; pour le calcul, ignorer ce dossier.
 
 Contrat avec le calcul :
-- elle lance `principal.py --mode 1|2|3 fichiers...` ou `principal.py --relief <essai>` ou `principal.py --reprendre <essai>` (reprise.json note ce qui est fait) avec `E3D_SUIVI=1` ;
+- elle lance `principal.py --mode 1|2|3 fichiers...`, `principal.py --objet [--hauteur cm] fichiers...` ou `principal.py --reprendre <essai>` (reprise.json note ce qui est fait) avec `E3D_SUIVI=1` ;
 - elle lit sur la sortie les lignes `@@ {json}` : `plan` (etapes : nom, mode, titre, poids), `essai` (dossier),
   `etape` (nom, mode, etat debut|fin|echec, duree, message), `avancement` (fraction, detail), `vie` (le moteur vient d'écrire quelque chose), `resultat` ;
 - elle lit dans `resultats/<essai>/` : etat.json (mesures, avertissements), images/, redresse/images/,
-  balade.html, balade-relief.html, rapport.txt, rapport-relief.txt.
+  balade.html, balade-volume.html, rapport.txt (et balade-relief.html des anciens essais).
 Essayer : `python kit/app/interface/fenetre.py --sans-fenetre` affiche l'adresse à ouvrir.
 
 ## Les deux modes
@@ -46,11 +47,17 @@ l'intérieur, devine). `depart` : x, z, cap. `points`, `couleurs` : nuage clairs
 - web/balade.js est empaqueté dans kit/app/balade.js (`cd web && npm install && npm run build`).
 - Les binaires OpenMVS 2.4.0 sont sans OpenCL et demandent le Visual C++ Redistributable.
 - TextureMesh 2.4.0 : avec l'harmonisation des raccords, de grandes plaques noires ; les deux options sont à 0.
-- TextureMesh écrit les textures du GLB dans des PNG à côté : relief.py les intègre à la page.
+- TextureMesh écrit les textures du GLB dans des PNG à côté : habillage.py les intègre à la page.
+- TextureMesh ignore les triangles qui tournent le dos aux caméras. PyMCubes les oriente vers l'intérieur :
+  volume.py les retourne.
+- profondeur.corriger (grille lisse calée sur les points) est ce qui rend la fusion nette. Sans elle, murs
+  dédoublés et poutres effacées (étude : /mnt/project-files/recherche-volumes/).
+- DensifyPointCloud (relief complet) a été retiré : des heures sur le PC visé.
 
 ## Retour du premier essai réel (29/12/2026, Windows 11 ARM, Snapdragon X, x64 émulé)
 Petite pièce, vidéo verticale, floue par endroits, murs unis : 47 images situées sur 125. D'où le second essai
-plus poussé (placement.py) et les avertissements. Pas de roue pycolmap pour Windows ARM.
+plus poussé, remplacé depuis par un rattrapage des seules images perdues (le second essai prenait trop
+longtemps), et les avertissements. Pas de roue pycolmap pour Windows ARM.
 
 ## Essayer
 `pip install -r kit/app/requirements.txt`, puis `python tests/piece_synthese.py piece.mp4 [--nu]` et

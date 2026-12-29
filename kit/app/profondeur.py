@@ -80,6 +80,46 @@ def recaler(proximite, distances, rng):
     return float(a), float(b), float(ecart)
 
 
+def corriger(carte, pixels, distances):
+    """Le calage d'un seul bloc laisse des erreurs de plusieurs centimètres, qui dédoublent les murs.
+    On étire chaque carte par une grille lisse pour qu'elle passe par les points mesurés.
+    pixels : positions dans la carte ; distances : mesurées en ces points."""
+    h, w = carte.shape
+    nx, ny = (33, 19) if w >= h else (19, 33)
+    x, y = np.clip(pixels[:, 0], 0, w - 1.001), np.clip(pixels[:, 1], 0, h - 1.001)
+    ici = carte[y.astype(int), x.astype(int)]
+    ok = np.isfinite(ici) & (distances > 0)
+    if ok.sum() < 20:
+        return carte
+    rapport = np.log(distances[ok] / ici[ok])
+    gx, gy = x[ok] / (w - 1) * (nx - 1), y[ok] / (h - 1) * (ny - 1)
+    ix, iy = np.minimum(gx.astype(int), nx - 2), np.minimum(gy.astype(int), ny - 2)
+    fx, fy = gx - ix, gy - iy
+    colonnes = np.stack([iy * nx + ix, iy * nx + ix + 1, (iy + 1) * nx + ix, (iy + 1) * nx + ix + 1], 1)
+    valeurs = np.stack([(1 - fx) * (1 - fy), fx * (1 - fy), (1 - fx) * fy, fx * fy], 1)
+    # Lissage : deux nœuds voisins doivent rester proches.
+    rang = np.arange(nx * ny).reshape(ny, nx)
+    a = np.concatenate([rang[:, :-1].ravel(), rang[:-1].ravel()])
+    b = np.concatenate([rang[:, 1:].ravel(), rang[1:].ravel()])
+    lissage = np.zeros((nx * ny, nx * ny))
+    np.add.at(lissage, (a, a), 0.3), np.add.at(lissage, (b, b), 0.3)
+    np.add.at(lissage, (a, b), -0.3), np.add.at(lissage, (b, a), -0.3)
+    lissage += 1e-4 * np.eye(nx * ny)
+    force = np.ones(len(rapport))
+    for _ in range(3):  # les points qui s'écartent beaucoup pèsent moins au tour suivant
+        normal, second = lissage.copy(), np.zeros(nx * ny)
+        np.add.at(normal, (colonnes[:, :, None], colonnes[:, None, :]),
+                  force[:, None, None] * valeurs[:, :, None] * valeurs[:, None, :])
+        np.add.at(second, colonnes, valeurs * (force * rapport)[:, None])
+        noeuds = np.linalg.solve(normal, second)
+        ecart = np.abs((noeuds[colonnes] * valeurs).sum(1) - rapport)
+        force = np.minimum(1, 0.02 / np.maximum(ecart, 1e-9))
+    grille = noeuds.reshape(ny, nx).astype(np.float32)
+    champ = cv2.remap(grille, *np.meshgrid(np.linspace(0, nx - 1, w, dtype=np.float32),
+                                           np.linspace(0, ny - 1, h, dtype=np.float32)), cv2.INTER_LINEAR)
+    return (carte * np.exp(champ)).astype(np.float32)
+
+
 def observations(rec, image):
     """Pixels et distances des points mesurés visibles dans cette image."""
     pixels, points = [], []
@@ -175,6 +215,8 @@ def calculer(travail, moteurs):
         loin = 3 * np.percentile(distances, 98)
         inverse = a * proximite + b
         carte = np.where(inverse > 1 / loin, 1 / np.maximum(inverse, 1 / loin), np.nan).astype(np.float32)
+        carte = corriger(carte, np.stack([pixels[:, 0] * w / v["largeur"], pixels[:, 1] * h / v["hauteur"]], 1),
+                         distances)
         np.save(sortie, carte)
         note.write_text(str(ecart))  # écrit en dernier : sa présence dit que la carte est entière
         cartes[v["nom"]], images[v["nom"]] = carte, image

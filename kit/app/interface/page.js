@@ -116,9 +116,17 @@ $('lancer').onclick = async () => {
   $('visite').hidden = true;
   $('balade').removeAttribute('src');
   $('lancer').disabled = true;
-  await api('lancer', { mode: document.querySelector('input[name=mode]:checked').value });
+  const objet = document.querySelector('input[name=sujet]:checked').value === 'objet';
+  await api('lancer', objet ? { mode: 'objet', hauteur: $('hauteur').value }
+    : { mode: document.querySelector('input[name=mode]:checked').value });
   actualiser();
 };
+for (const r of document.querySelectorAll('input[name=sujet]')) {
+  r.onchange = () => {
+    for (const e of document.querySelectorAll('.pour-objet')) e.hidden = r.value !== 'objet';
+    for (const e of document.querySelectorAll('.pour-lieu')) e.hidden = r.value === 'objet';
+  };
+}
 $('arreter').onclick = async () => { await api('arreter', {}); actualiser(); };
 $('reprendre').onclick = async () => {
   const essai = etat.a_reprendre;
@@ -149,8 +157,8 @@ function dessinerTemoin(t) {
   const e = t.etapes.find((x) => x.etat === 'cours');
   $('temoin-titre').textContent = `Calcul en cours : ${pourcent(t)} % en ${duree(t.ecoule)}`;
   $('temoin-etape').textContent = e ? `${e.titre}${t.detail ? `, ${t.detail}` : ''}` : '';
-  // Le relief ne parle qu'entre deux moteurs : son silence n'a rien d'anormal.
-  const muet = t.silence > 120 && e?.nom !== 'relief';
+  // La pose des photos ne dit rien tant qu'elle travaille : son silence n'a rien d'anormal.
+  const muet = t.silence > 120 && e?.nom !== 'habillage';
   $('temoin').classList.toggle('muet', muet);
   $('temoin-vie').textContent = muet
     ? `Aucune nouvelle depuis ${duree(t.silence)}. Certaines étapes restent muettes un moment. Au-delà de 15 min, arrête et envoie le fichier journal.txt du dossier de l’essai.`
@@ -222,20 +230,15 @@ function fiche(e, actif) {
   const m = e.etat;
   const lignes = [['Sol', m.sol], ['Murs', m.murs_trouves === undefined ? undefined : `${m.murs_trouves} trouvé${m.murs_trouves > 1 ? 's' : ''}, ${m.murs_devines} deviné${m.murs_devines > 1 ? 's' : ''}`],
     ['Plafond', m.plafond], ['Taille', m.emprise], ['Images situées', m.images_placees === undefined ? undefined : `${m.images_placees} sur ${m.images}`],
-    ['Relief', m.relief_faces]].filter(([, v]) => v !== undefined);
+    ['Volume', m.volume], ['Dimensions', m.dimensions], ['Support', m.support], ['Imprimante 3D', m.stl]].filter(([, v]) => v !== undefined);
   const bouton = (texte, action, classe = '') => element('button', { type: 'button', className: classe, onclick: action }, texte);
   const actions = [];
   const mode = m.mode || 'essai';
-  if (e.balade) actions.push(bouton('Se promener', () => voir(e.nom, 'balade.html', `Balade ${mode}`), 'fort'));
+  if (e.volume) actions.push(bouton(m.objet ? 'Voir l’objet' : 'Se promener en volume', () => voir(e.nom, 'balade-volume.html', m.objet ? 'Objet' : `Volume ${mode}`), 'fort'));
+  if (e.balade) actions.push(bouton(e.volume ? 'Murs à plat' : 'Se promener', () => voir(e.nom, 'balade.html', `Balade ${mode}`), e.volume ? '' : 'fort'));
   if (e.relief) actions.push(bouton('Voir le relief', () => voir(e.nom, 'balade-relief.html', `Relief ${mode}`)));
   if (e.rapport) actions.push(bouton('Copier le rapport', (ev) => copier(e.nom, 'rapport.txt', ev.target)));
   if (e.rapport_relief) actions.push(bouton('Rapport du relief', (ev) => copier(e.nom, 'rapport-relief.txt', ev.target)));
-  if (e.balade && !e.relief) {
-    const b = bouton(e.relief_commence ? 'Reprendre le relief' : 'Calculer le relief (long)', async () => { choisi = ''; await api('relief', { essai: e.nom }); actualiser(); });
-    b.disabled = actif;
-    b.title = 'Facultatif. Peut durer très longtemps.';
-    actions.push(b);
-  }
   actions.push(bouton('Ouvrir le dossier', () => api('dossier', { essai: e.nom })));
   return element('article', {},
     element('h3', {}, mode[0].toUpperCase() + mode.slice(1)),
@@ -244,9 +247,9 @@ function fiche(e, actif) {
 }
 
 function dessinerResultats(essais, actif) {
-  const prets = essais.filter((e) => e.rapport || e.balade);
+  const prets = essais.filter((e) => e.rapport || e.balade || e.volume);
   $('section-resultats').hidden = !prets.length;
-  if (change('resultats', [prets.map((e) => [e.nom, e.etat, e.balade, e.relief, e.rapport, e.rapport_relief, e.relief_commence]), actif])) {
+  if (change('resultats', [prets.map((e) => [e.nom, e.etat, e.balade, e.relief, e.rapport, e.rapport_relief, e.volume]), actif])) {
     $('resultats').replaceChildren(...prets.map((e) => fiche(e, actif)));
   }
 }

@@ -123,8 +123,9 @@ class Application:
         images = sorted(p.name for p in (dossier / "images").glob("*.jpg"))
         placees = sorted(p.name for p in (dossier / "redresse" / "images").glob("*.jpg"))
         return dict(nom=nom, etat=etat, images=images, placees=placees,
-                    relief_commence=(dossier / "relief" / "InterfaceCOLMAP.fini").exists(),
-                    balade=(dossier / "balade.html").exists(), relief=(dossier / "balade-relief.html").exists(),
+
+                    balade=(dossier / "balade.html").exists(), volume=(dossier / "balade-volume.html").exists(),
+                    relief=(dossier / "balade-relief.html").exists(),
                     rapport=(dossier / "rapport.txt").exists(),
                     rapport_relief=(dossier / "rapport-relief.txt").exists())
 
@@ -316,12 +317,21 @@ class Requetes(BaseHTTPRequestHandler):
         if chemin == ["api", "lancer"]:
             mode = str(donnees.get("mode"))
             sources = [str(f) for f in app.depot if f.exists()]
-            if mode in ("1", "2", "3") and sources:
-                ok = app.demarrer(["--mode", mode, *sources], "essai")
+            options = None
+            if mode in ("1", "2", "3"):
+                options = ["--mode", mode]
+            elif mode == "objet":
+                options = ["--objet"]
+                try:
+                    cm = float(str(donnees.get("hauteur", "")).replace(",", "."))
+                    if 0.5 <= cm <= 500:
+                        options += ["--hauteur", str(cm)]
+                except ValueError:
+                    pass
+            if options and sources:
+                ok = app.demarrer([*options, *sources], "essai")
         elif chemin == ["api", "reprendre"] and essai:
             ok = app.demarrer(["--reprendre", essai], "essai")
-        elif chemin == ["api", "relief"] and essai:
-            ok = app.demarrer(["--relief", essai], "relief")
         elif chemin == ["api", "arreter"]:
             app.arreter()
             ok = True

@@ -75,3 +75,5 @@ body.calcule{padding-bottom:7rem}
 #reprise{margin-top:.75rem;border-left:3px solid var(--accent);padding-left:.75rem}
 #reprise p{margin:0 0 .4rem}
 #garde{color:var(--gris);font-size:.85rem}
+#champ-hauteur input{font:inherit;margin-left:.5rem;padding:.3rem .5rem;border:1px solid var(--encre);background:var(--papier)}
+.note{color:var(--gris);font-size:.85rem;margin:.4rem 0 .75rem}
