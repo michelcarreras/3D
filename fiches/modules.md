@@ -29,3 +29,6 @@ l'intérieur, devine). `depart` : x, z, cap. `points`, `couleurs` : nuage clairs
 ## Essayer
 `pip install -r kit/app/requirements.txt`, puis `python tests/piece_synthese.py piece.mp4 [--nu]` et
 `python kit/app/principal.py piece.mp4`. Pièce attendue : 5 m x 4 m x 2,5 m, 4 murs trouvés (3 avec --nu).
+
+Après toute modification de `kit/` : commit, `telechargement/faire-zip.sh`, puis commit de l'archive.
+La page `site/index.html` pointe sur cette archive dans la branche.
