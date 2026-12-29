@@ -52,6 +52,10 @@
         <label><input type="radio" name="mode" value="2"><span><b>Avec IA locale</b>Un petit modèle estime les distances, sur ce PC.</span></label>
       </fieldset>
       <button type="button" id="lancer" class="fort" disabled>Lancer le calcul</button>
+      <div id="reprise" hidden>
+        <p></p>
+        <button type="button" id="reprendre">Reprendre ce calcul</button>
+      </div>
     </section>
 
     <section id="section-anciens" hidden>
@@ -69,7 +73,8 @@
       <p class="ligne"><span id="detail"></span><span id="temps"></span></p>
       <ol id="etapes"></ol>
       <p id="erreur" role="alert" hidden></p>
-      <button type="button" id="arreter">Arrêter</button>
+      <p id="garde" hidden>Tu peux interrompre, fermer la fenêtre ou éteindre le PC : le calcul se reprendra là où il en était.</p>
+      <button type="button" id="arreter">Interrompre</button>
     </section>
 
     <ul id="conseils"></ul>

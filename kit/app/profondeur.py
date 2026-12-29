@@ -159,6 +159,11 @@ def calculer(travail, moteurs):
         pixels, distances = observations(rec, par_nom[v["nom"]])
         if len(distances) < 15:
             continue
+        sortie, note = travail.profondeur / f"{v['nom']}.npy", travail.profondeur / f"{v['nom']}.ecart"
+        if note.exists():  # déjà calculée avant une interruption
+            cartes[v["nom"]], images[v["nom"]] = np.load(sortie), image
+            ecarts.append(float(note.read_text()))
+            continue
         proximite = estimer(session, image)
         h, w = proximite.shape
         x = np.clip((pixels[:, 0] * w / v["largeur"]).astype(int), 0, w - 1)
@@ -170,7 +175,8 @@ def calculer(travail, moteurs):
         loin = 3 * np.percentile(distances, 98)
         inverse = a * proximite + b
         carte = np.where(inverse > 1 / loin, 1 / np.maximum(inverse, 1 / loin), np.nan).astype(np.float32)
-        np.save(travail.profondeur / f"{v['nom']}.npy", carte)
+        np.save(sortie, carte)
+        note.write_text(str(ecart))  # écrit en dernier : sa présence dit que la carte est entière
         cartes[v["nom"]], images[v["nom"]] = carte, image
         ecarts.append(ecart)
         if rang % 20 == 0 or rang == len(vues):

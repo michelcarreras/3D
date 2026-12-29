@@ -72,3 +72,6 @@ body.calcule{padding-bottom:7rem}
 #temoin.muet i{animation:none}
 @keyframes bat{50%{opacity:.15}}
 #perdu{position:sticky;top:0;z-index:1}
+#reprise{margin-top:.75rem;border-left:3px solid var(--accent);padding-left:.75rem}
+#reprise p{margin:0 0 .4rem}
+#garde{color:var(--gris);font-size:.85rem}

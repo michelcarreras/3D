@@ -54,16 +54,24 @@ def textures_du_glb(chemin):
 def calculer(travail, moteurs):
     outils = installer(moteurs)
     dossier = travail.racine / "relief"
-    if dossier.exists():
-        shutil.rmtree(dossier)
-    for nom in ("sparse", "images"):
-        copier_dossier(travail.redresse / nom, dossier / nom)
+    # Chaque moteur terminé laisse un témoin : après une interruption, on repart du suivant.
+    if not (dossier / "InterfaceCOLMAP.fini").exists():
+        if dossier.exists():
+            shutil.rmtree(dossier)
+        for nom in ("sparse", "images"):
+            copier_dossier(travail.redresse / nom, dossier / nom)
 
     def outil(nom, *options, attendu):
         print(f"{nom}...", flush=True)
         rang, libelle = {"InterfaceCOLMAP": (0, "préparation"), "DensifyPointCloud": (0.05, "distances (la plus longue)"),
                          "ReconstructMesh": (0.7, "surface"), "TextureMesh": (0.8, "pose des images")}[nom]
         avancement(rang, 1, libelle)
+        if (dossier / f"{nom}.fini").exists():
+            print("  déjà fait.")
+            return
+        if nom == "DensifyPointCloud":
+            for reste in dossier.glob("*.dmap"):  # cartes d'un calcul coupé, peut-être à moitié écrites
+                reste.unlink()
         r = subprocess.run([str(outils / f"{nom}.exe"), "-w", str(dossier), *options],
                            cwd=dossier, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            encoding="utf-8", errors="replace")
@@ -73,6 +81,8 @@ def calculer(travail, moteurs):
                              "https://aka.ms/vs/17/release/vc_redist.x64.exe puis relance.")
         if not (dossier / attendu).exists():
             raise EchecEtape(f"{nom} n'a rien produit (code {r.returncode}). Détails dans journal.txt.")
+        if r.returncode == 0:
+            (dossier / f"{nom}.fini").touch()
 
     outil("InterfaceCOLMAP", "-i", ".", "-o", "scene.mvs", "--image-folder", "images/", attendu="scene.mvs")
     # Images réduites de moitié et une seule passe de cohérence : les réglages complets prennent des heures.

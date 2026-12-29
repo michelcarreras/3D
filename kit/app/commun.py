@@ -60,7 +60,10 @@ def lire_json(chemin):
 
 
 def ecrire_json(chemin, donnees):
-    Path(chemin).write_text(json.dumps(donnees, ensure_ascii=False, indent=1), encoding="utf-8")
+    # Écrit à côté puis renommé : une interruption ne laisse jamais un fichier à moitié écrit.
+    partiel = Path(f"{chemin}.partiel")
+    partiel.write_text(json.dumps(donnees, ensure_ascii=False, indent=1), encoding="utf-8")
+    partiel.replace(chemin)
 
 
 # cv2.imread et cv2.imwrite échouent sous Windows dès que le chemin contient un accent.

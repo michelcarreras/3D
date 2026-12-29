@@ -21,7 +21,7 @@ l'adresse, affiché par Edge `--app`), `index.html`, `page.js`, `page.css`. LANC
 Pour changer l'interface, lire seulement ce paragraphe et ce dossier ; pour le calcul, ignorer ce dossier.
 
 Contrat avec le calcul :
-- elle lance `principal.py --mode 1|2|3 fichiers...` ou `principal.py --relief <essai>` avec `E3D_SUIVI=1` ;
+- elle lance `principal.py --mode 1|2|3 fichiers...` ou `principal.py --relief <essai>` ou `principal.py --reprendre <essai>` (reprise.json note ce qui est fait) avec `E3D_SUIVI=1` ;
 - elle lit sur la sortie les lignes `@@ {json}` : `plan` (etapes : nom, mode, titre, poids), `essai` (dossier),
   `etape` (nom, mode, etat debut|fin|echec, duree, message), `avancement` (fraction, detail), `vie` (le moteur vient d'écrire quelque chose), `resultat` ;
 - elle lit dans `resultats/<essai>/` : etat.json (mesures, avertissements), images/, redresse/images/,

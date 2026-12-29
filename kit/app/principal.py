@@ -3,13 +3,16 @@
 Usage : principal.py [--mode 1|2|3] [vidéo ou photos...]   (sans argument : le dossier deposez-ici)
         1 = sans IA, 2 = avec IA locale, 3 = les deux (sinon la question est posée)
         principal.py --relief               (calcul du relief sur le dernier essai)
+        principal.py --reprendre <essai>    (continue un essai interrompu)
 Chaque étape tourne dans son propre processus : si un moteur plante, le rapport est quand même écrit.
 """
 import ctypes
 import datetime
+import hashlib
 import os
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -217,12 +220,104 @@ def terminer(travail, etapes):
     return reussi
 
 
-def derouler(travail, noms, etapes):
+# Ce qu'un essai a déjà fait est noté dans reprise.json, pour pouvoir le continuer après une interruption
+# ou une extinction du PC, et pour ne pas resituer deux fois les images de la même vidéo.
+SUITE = ("formes", "textures", "balade")
+COMMUNES = ("images", "placement")
+GARDER = ("source", "duree_video_s", "images", "fichiers_ignores", "images_placees", "points",
+          "erreur_px", "comparaison", "images_floues", "morceaux", "avertissements")
+
+
+def signature(sources):
+    """Reconnaît les mêmes fichiers d'un lancement à l'autre : nom, taille, début et fin."""
+    h = hashlib.sha256()
+    for s in sources:
+        taille = s.stat().st_size
+        h.update(f"{s.name} {taille} ".encode("utf-8", "surrogatepass"))
+        with open(s, "rb") as f:
+            h.update(f.read(1 << 20))
+            f.seek(max(0, taille - (1 << 20)))
+            h.update(f.read(1 << 20))
+    return h.hexdigest()
+
+
+def reprise_de(dossier):
+    try:
+        return lire_json(dossier / "reprise.json")
+    except (OSError, ValueError):
+        return {}
+
+
+def suivant(travail, noms, etapes, reprise, premier):
+    """Déroule des étapes en sautant celles qui sont déjà faites."""
     for nom in noms:
         if etapes and not etapes[-1]["reussie"]:
             break
+        cle = f"{travail.racine.name}:{nom}"
+        if cle in reprise["faites"]:
+            duree = reprise["faites"][cle]
+            evenement("etape", nom=nom, mode=lire_json(travail.etat)["mode"], etat="debut")
+            evenement("etape", nom=nom, mode=lire_json(travail.etat)["mode"], etat="fin",
+                      duree=round(duree), message="Déjà fait, repris tel quel.")
+            etapes.append(dict(titre=ETAPES[nom], reussie=True, duree=duree, message=""))
+            continue
+        if nom == "images":
+            shutil.rmtree(travail.images, ignore_errors=True)
         etapes.append(lancer(nom, travail))
+        if etapes[-1]["reussie"]:
+            reprise["faites"][cle] = etapes[-1]["duree"]
+            ecrire_json(premier.racine / "reprise.json", reprise)
     return etapes
+
+
+def poursuivre(premier):
+    reprise = reprise_de(premier.racine)
+    mode = reprise["mode"]
+    nom_premier = lire_json(premier.etat)["mode"]
+    prevues = [(n, nom_premier) for n in COMMUNES]
+    if mode in ("1", "3"):
+        prevues += [(n, "sans IA") for n in SUITE]
+    if mode in ("2", "3"):
+        prevues += [(n, "avec IA locale") for n in ("profondeur", *SUITE)]
+    evenement("plan", etapes=[dict(nom=n, mode=m, titre=ETAPES[n], poids=POIDS[n]) for n, m in prevues])
+    evenement("essai", dossier=premier.racine.name)
+    communes = suivant(premier, COMMUNES, [], reprise, premier)
+    suite = ("profondeur", *SUITE) if mode == "2" else SUITE
+    reussi = terminer(premier, suivant(premier, suite, list(communes), reprise, premier))
+    if mode == "3" and communes[-1]["reussie"]:
+        # Les images et leur position sont les mêmes : on les reprend au lieu de tout refaire.
+        second = Travail(RESULTATS / premier.racine.name.replace("-sans-ia", "-avec-ia-locale"))
+        evenement("essai", dossier=second.racine.name)
+        if f"{second.racine.name}:copie" not in reprise["faites"]:
+            copier_essai(premier, second, "avec IA locale")
+            ecrire_json(second.racine / "reprise.json", {"de": premier.racine.name})
+            reprise["faites"][f"{second.racine.name}:copie"] = 0
+            ecrire_json(premier.racine / "reprise.json", reprise)
+        reussi = terminer(second, suivant(second, ("profondeur", *SUITE), list(communes), reprise, premier)) and reussi
+    reprise["fini"] = reussi
+    ecrire_json(premier.racine / "reprise.json", reprise)
+    return 0 if reussi else 1
+
+
+def copier_essai(source, cible, mode):
+    """Reprend d'un essai les images, leur position et les mesures qui vont avec."""
+    cible.racine.mkdir(exist_ok=True)
+    for element in ("images", "redresse"):
+        copier_dossier(source.racine / element, cible.racine / element)
+    for element in ("sources.json", "journal.txt"):
+        if (source.racine / element).exists():
+            (cible.racine / element).write_bytes((source.racine / element).read_bytes())
+    etat = lire_json(source.etat)
+    ecrire_json(cible.etat, {"mode": mode, **{k: etat[k] for k in GARDER if k in etat}})
+
+
+def deja_situees(empreinte, sauf):
+    """Dernier essai des mêmes fichiers dont les images sont déjà situées."""
+    for d in sorted(RESULTATS.glob("essai-*"), reverse=True):
+        r = reprise_de(d)
+        if d != sauf and r.get("signature") == empreinte and f"{d.name}:placement" in r.get("faites", {}):
+            return Travail(d), r
+    return None, None
 
 
 def nouvel_essai(arguments):
@@ -244,34 +339,28 @@ def nouvel_essai(arguments):
     travail = Travail(RESULTATS / f"{nom}-{premier.replace(' ', '-').lower()}")
     travail.racine.mkdir(parents=True)
     ecrire_json(travail.racine / "sources.json", [str(s) for s in sources])
-    travail.note(mode=premier)
-    suite = ("formes", "textures", "balade")
-    prevues = [(n, "avec IA locale" if mode == "2" else "sans IA") for n in ("images", "placement")]
-    if mode in ("1", "3"):
-        prevues += [(n, "sans IA") for n in suite]
-    if mode in ("2", "3"):
-        prevues += [(n, "avec IA locale") for n in ("profondeur", *suite)]
-    evenement("plan", etapes=[dict(nom=n, mode=m, titre=ETAPES[n], poids=POIDS[n]) for n, m in prevues])
-    evenement("essai", dossier=travail.racine.name)
-    communes = derouler(travail, ("images", "placement"), [])
-    if mode == "2":
-        return 0 if terminer(travail, derouler(travail, ("profondeur", *suite), communes)) else 1
-    reussi = terminer(travail, derouler(travail, suite, list(communes)))
-    if mode == "3" and communes[-1]["reussie"]:
-        # Les images et leur position sont les mêmes : on les reprend au lieu de tout refaire.
-        second = Travail(RESULTATS / f"{nom}-avec-ia-locale")
-        second.racine.mkdir()
-        evenement("essai", dossier=second.racine.name)
-        for element in ("images", "redresse"):
-            copier_dossier(travail.racine / element, second.racine / element)
-        for element in ("etat.json", "journal.txt"):
-            (second.racine / element).write_bytes((travail.racine / element).read_bytes())
-        etat = lire_json(second.etat)
-        garder = ("source", "duree_video_s", "images", "fichiers_ignores", "images_placees", "points",
-                  "erreur_px", "comparaison", "images_floues", "morceaux", "avertissements")
-        ecrire_json(second.etat, {"mode": "avec IA locale", **{k: etat[k] for k in garder if k in etat}})
-        reussi = terminer(second, derouler(second, ("profondeur", *suite), list(communes))) and reussi
-    return 0 if reussi else 1
+    reprise = dict(mode=mode, signature=signature(sources), faites={}, fini=False)
+    ancien, sa_reprise = deja_situees(reprise["signature"], travail.racine)
+    if ancien:
+        print(f"Mêmes fichiers que {ancien.racine.name} : images et positions reprises.")
+        copier_essai(ancien, travail, premier)
+        for n in COMMUNES:
+            reprise["faites"][f"{travail.racine.name}:{n}"] = sa_reprise["faites"][f"{ancien.racine.name}:{n}"]
+    else:
+        travail.note(mode=premier)
+    ecrire_json(travail.racine / "reprise.json", reprise)
+    return poursuivre(travail)
+
+
+def reprendre(nom):
+    dossier = RESULTATS / nom
+    origine = reprise_de(dossier).get("de")
+    if origine:
+        dossier = RESULTATS / origine
+    if not reprise_de(dossier).get("mode"):
+        print("Cet essai ne peut pas être repris.")
+        return 1
+    return poursuivre(Travail(dossier))
 
 
 def relief_du_dernier(dossier=None):
@@ -312,6 +401,8 @@ def main():
         return
     if arguments[:1] == ["--relief"]:
         sys.exit(relief_du_dernier(*arguments[1:2]))
+    if arguments[:1] == ["--reprendre"]:
+        sys.exit(reprendre(arguments[1]))
     sys.exit(nouvel_essai(arguments))
 
 

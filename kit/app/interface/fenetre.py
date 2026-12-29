@@ -123,9 +123,25 @@ class Application:
         images = sorted(p.name for p in (dossier / "images").glob("*.jpg"))
         placees = sorted(p.name for p in (dossier / "redresse" / "images").glob("*.jpg"))
         return dict(nom=nom, etat=etat, images=images, placees=placees,
+                    relief_commence=(dossier / "relief" / "InterfaceCOLMAP.fini").exists(),
                     balade=(dossier / "balade.html").exists(), relief=(dossier / "balade-relief.html").exists(),
                     rapport=(dossier / "rapport.txt").exists(),
                     rapport_relief=(dossier / "rapport-relief.txt").exists())
+
+    @staticmethod
+    def reprenable(nom):
+        """Nom de l'essai à continuer, s'il n'est pas allé au bout et que ses images sont prêtes."""
+        def lire(n):
+            try:
+                return json.loads((RESULTATS / n / "reprise.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return {}
+        r = lire(nom) if nom else {}
+        if "de" in r:
+            nom, r = r["de"], lire(r["de"])
+        if r.get("fini") is False and f"{nom}:images" in r.get("faites", {}):
+            return nom
+        return ""
 
     def instantane(self, demande):
         with self.verrou:
@@ -141,7 +157,9 @@ class Application:
         montres = travail["essais"] if travail else []
         if ESSAI.fullmatch(demande or "") and (RESULTATS / demande).is_dir():
             montres = [demande]
-        return dict(depot=depot, travail=travail, essais=[self.essai(n) for n in montres], anciens=anciens[:20])
+        # À reprendre : l'essai choisi dans la liste, sinon le dernier, s'il a été coupé en route.
+        cible = demande if demande in anciens else anciens[0] if anciens else ""
+        return dict(a_reprendre=self.reprenable(cible), depot=depot, travail=travail, essais=[self.essai(n) for n in montres], anciens=anciens[:20])
 
     # --- dépôt --------------------------------------------------------------------------------------
 
@@ -300,6 +318,8 @@ class Requetes(BaseHTTPRequestHandler):
             sources = [str(f) for f in app.depot if f.exists()]
             if mode in ("1", "2", "3") and sources:
                 ok = app.demarrer(["--mode", mode, *sources], "essai")
+        elif chemin == ["api", "reprendre"] and essai:
+            ok = app.demarrer(["--reprendre", essai], "essai")
         elif chemin == ["api", "relief"] and essai:
             ok = app.demarrer(["--relief", essai], "relief")
         elif chemin == ["api", "arreter"]:

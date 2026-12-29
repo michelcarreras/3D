@@ -120,6 +120,21 @@ $('lancer').onclick = async () => {
   actualiser();
 };
 $('arreter').onclick = async () => { await api('arreter', {}); actualiser(); };
+$('reprendre').onclick = async () => {
+  const essai = etat.a_reprendre;
+  choisi = '';
+  $('anciens').value = '';
+  $('reprendre').disabled = true;
+  await api('reprendre', { essai });
+  $('reprendre').disabled = false;
+  await actualiser();
+  $('suivi').scrollIntoView({ behavior: 'smooth' });
+};
+
+const libelle = (n) => {
+  const m = n.match(/essai-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)\d\d-(.*)/);
+  return m ? `${m[3]}/${m[2]} à ${m[4]} h ${m[5]}, ${m[6].replaceAll('-', ' ').replace('ia', 'IA')}` : n;
+};
 
 const total = (t) => t.etapes.reduce((s, e) => s + e.poids, 0) || 1;
 const fait = (t) => t.etapes.reduce((s, e) => s + e.poids * (e.etat === 'fin' ? 1 : e.etat === 'cours' ? t.fraction : 0), 0);
@@ -150,10 +165,11 @@ function dessinerSuivi(t) {
   const echec = t.etapes.find((e) => e.etat === 'echec');
   const complet = !t.actif && t.etapes.length && t.etapes.every((e) => e.etat === 'fin');
   $('titre-suivi').textContent = t.actif ? `Calcul en cours : ${pourcent(t)} %`
-    : t.arrete ? 'Calcul arrêté' : complet ? 'Calcul terminé' : 'Le calcul n’a pas abouti';
+    : t.arrete ? 'Calcul interrompu' : complet ? 'Calcul terminé' : 'Le calcul n’a pas abouti';
   $('detail').textContent = t.actif ? t.detail : '';
   $('temps').textContent = duree(t.ecoule);
   $('arreter').hidden = !t.actif;
+  $('garde').hidden = !t.actif;
   $('erreur').hidden = !t.erreur;
   $('erreur').textContent = t.erreur;
   if (!change('etapes', [t.etapes, echec])) return;
@@ -215,7 +231,7 @@ function fiche(e, actif) {
   if (e.rapport) actions.push(bouton('Copier le rapport', (ev) => copier(e.nom, 'rapport.txt', ev.target)));
   if (e.rapport_relief) actions.push(bouton('Rapport du relief', (ev) => copier(e.nom, 'rapport-relief.txt', ev.target)));
   if (e.balade && !e.relief) {
-    const b = bouton('Calculer le relief (long)', async () => { choisi = ''; await api('relief', { essai: e.nom }); actualiser(); });
+    const b = bouton(e.relief_commence ? 'Reprendre le relief' : 'Calculer le relief (long)', async () => { choisi = ''; await api('relief', { essai: e.nom }); actualiser(); });
     b.disabled = actif;
     b.title = 'Facultatif. Peut durer très longtemps.';
     actions.push(b);
@@ -230,7 +246,7 @@ function fiche(e, actif) {
 function dessinerResultats(essais, actif) {
   const prets = essais.filter((e) => e.rapport || e.balade);
   $('section-resultats').hidden = !prets.length;
-  if (change('resultats', [prets.map((e) => [e.nom, e.etat, e.balade, e.relief, e.rapport, e.rapport_relief]), actif])) {
+  if (change('resultats', [prets.map((e) => [e.nom, e.etat, e.balade, e.relief, e.rapport, e.rapport_relief, e.relief_commence]), actif])) {
     $('resultats').replaceChildren(...prets.map((e) => fiche(e, actif)));
   }
 }
@@ -238,10 +254,6 @@ function dessinerResultats(essais, actif) {
 function dessinerAnciens(anciens) {
   $('section-anciens').hidden = !anciens.length;
   if (!change('anciens', anciens)) return;
-  const libelle = (n) => {
-    const m = n.match(/essai-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)\d\d-(.*)/);
-    return m ? `${m[3]}/${m[2]} à ${m[4]} h ${m[5]}, ${m[6].replaceAll('-', ' ').replace('ia', 'IA')}` : n;
-  };
   $('anciens').replaceChildren(element('option', { value: '' }, 'Revoir un essai…'),
     ...anciens.map((n) => element('option', { value: n }, libelle(n))));
   $('anciens').value = choisi;
@@ -272,6 +284,8 @@ async function actualiser() {
   $('lancer').disabled = actif || envoiEnCours || !etat.depot.length;
   $('lancer').textContent = actif ? 'Calcul en cours…' : 'Lancer le calcul';
   $('vider').hidden = actif;
+  $('reprise').hidden = actif || !etat.a_reprendre;
+  if (etat.a_reprendre) $('reprise').querySelector('p').textContent = `L’essai du ${libelle(etat.a_reprendre)} n’est pas allé au bout.`;
   $('vide').hidden = !!etat.travail || etat.essais.length > 0;
 }
 
