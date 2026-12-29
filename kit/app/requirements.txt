@@ -4,3 +4,4 @@ pycolmap==4.2.1
 onnxruntime==1.32.0
 PyMCubes==0.1.6
 fast-simplification==0.2.0
+scipy==1.18.1
