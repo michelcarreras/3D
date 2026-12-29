@@ -56,6 +56,8 @@ if (S.points && S.points.length) {
   scene.add(guides);
 }
 
+if (S.titre) document.title = `Balade ${S.titre}`;
+
 function bouton(texte, action, etat) {
   const b = document.createElement('button');
   b.textContent = texte;

@@ -93,11 +93,31 @@ def part_traversante(a, b, cameras, points):
     return float((derriere & (u > 0.05) & (u < 0.95)).mean())
 
 
+def double_de(a, b, murs):
+    """Un nuage épais donne plusieurs droites pour le même mur : presque parallèles, proches et superposées."""
+    d = (b - a) / np.linalg.norm(b - a)
+    for m in murs:
+        e = m["b"] - m["a"]
+        longueur = np.linalg.norm(e)
+        e = e / longueur
+        if abs(d[0] * e[1] - d[1] * e[0]) > 0.2:  # plus de 12 degrés
+            continue
+        milieu = (a + b) / 2 - m["a"]
+        if abs(milieu[0] * e[1] - milieu[1] * e[0]) > 0.45:
+            continue
+        debut, fin = sorted([(a - m["a"]) @ e, (b - m["a"]) @ e])
+        if min(fin, longueur) - max(debut, 0) > 0.5 * (fin - debut):
+            return True
+    return False
+
+
 def murs_detectes(xz, hauteurs, cam_xz_par_point, rng):
     reste = np.arange(len(xz))
     total = len(xz)
     murs = []
-    while len(reste) > 40 and len(murs) < 12:
+    essais = 0
+    while len(reste) > 40 and len(murs) < 12 and essais < 40:
+        essais += 1
         masque = droite_ransac(xz[reste], rng, 0.06)
         if masque is None or masque.sum() < max(40, 0.025 * total):
             break
@@ -113,7 +133,7 @@ def murs_detectes(xz, hauteurs, cam_xz_par_point, rng):
         if etendue < 0.6:  # trop plat pour un mur : table, bord de meuble
             continue
         a, b = centre + s0 * direction, centre + s1 * direction
-        if part_traversante(a, b, cam_xz_par_point, xz) > 0.03:
+        if double_de(a, b, murs) or part_traversante(a, b, cam_xz_par_point, xz) > 0.03:
             continue
         murs.append(dict(a=a, b=b, points=len(dans), devine=False,
                          haut=float(np.percentile(hauteurs[dans], 98))))
@@ -183,7 +203,29 @@ def raccorder(murs, portee=0.6):
     return murs
 
 
-def analyser(vues, points, graine=1):
+def caler_sur_mesures(murs, mesures, cameras):
+    """Sur un mur uni, l'IA sait qu'il y a un mur mais le place mal. La géométrie mesurée, elle, s'arrête
+    au pied et au sommet du mur : quand un mur n'a presque aucun point mesuré, on le ramène à cette limite."""
+    xz = mesures[:, [0, 2]]
+    for m in murs:
+        d = m["b"] - m["a"]
+        longueur = np.linalg.norm(d)
+        d = d / longueur
+        n = np.array([-d[1], d[0]])
+        if np.median((cameras - m["a"]) @ n) > 0:  # n pointe vers l'extérieur
+            n = -n
+        s, ecart = (xz - m["a"]) @ d, (xz - m["a"]) @ n
+        travee = (s > 0.2) & (s < longueur - 0.2)
+        sur_le_mur = travee & (np.abs(ecart) < 0.15) & (mesures[:, 1] > 0.3) & (mesures[:, 1] < 2.0)
+        if sur_le_mur.sum() >= max(40, 0.01 * len(xz)) or travee.sum() < 100:
+            continue
+        limite = max(np.percentile(ecart[travee], 98), ((cameras - m["a"]) @ n).max() + 0.4)
+        if abs(limite) < 1.0:
+            m["a"], m["b"] = m["a"] + limite * n, m["b"] + limite * n
+    return murs
+
+
+def analyser(vues, points, graine=1, mesures=None):
     if len(points) < 200:
         raise EchecEtape(f"Trop peu de points en relief ({len(points)}) pour deviner les murs.")
     rng = np.random.default_rng(graine)
@@ -225,8 +267,18 @@ def analyser(vues, points, graine=1):
         raise EchecEtape("Trop peu de points à hauteur de mur.")
     murs = murs_detectes(xz, hauteurs, cam_par_point, rng)
     nb_trouves = len(murs)
-    murs, coins = fermer(murs, xz, cam_xz, plafond)
-    murs = raccorder(murs)
+    limites = xz
+    if mesures is not None:
+        mesurees = (mesures @ M.T - origine) * echelle
+        murs = caler_sur_mesures(murs, mesurees, cam_xz)
+        # La limite du lieu reste celle des points mesurés, pas des distances estimées.
+        haut_y = mesurees[:, 1]
+        choix = (haut_y > 0.15) & (haut_y < (plafond - 0.15 if plafond else 4.0))
+        choix &= np.linalg.norm(mesurees[:, [0, 2]], axis=1) < 25
+        limites = mesurees[choix][:, [0, 2]]
+    murs, coins = fermer(murs, limites, cam_xz, plafond)
+    # Les distances estimées sont plus floues : les bouts de mur débordent davantage.
+    murs = raccorder(murs, 0.6 if mesures is None else 0.9)
     hauteur_murs = plafond or float(np.clip(max([m["haut"] for m in murs if not m["devine"]], default=2.4), 2.0, 3.5))
     return dict(transfo=transfo, points=pts, cameras=cams, sol_trouve=sol_trouve, plafond=plafond,
                 murs=murs, coins=coins, hauteur=hauteur_murs, nb_trouves=nb_trouves)
@@ -263,12 +315,20 @@ def surfaces(res):
 
 def construire(travail):
     vues, points, couleurs = charger(travail)
-    res = analyser(vues, points)
+    dense = travail.profondeur / "nuage.npz"
+    mesures = None
+    if dense.exists():  # mode avec IA : le nuage estimé couvre aussi les surfaces unies
+        mesures = points
+        with np.load(dense) as nuage:
+            points = np.concatenate([nuage["points"], points])
+            couleurs = np.concatenate([nuage["couleurs"], couleurs])
+    res = analyser(vues, points, mesures=mesures)
     liste = surfaces(res)
     pts, cams = res["points"], res["cameras"]
     proches = np.flatnonzero((np.abs(pts[:, [0, 2]]) < 25).all(1) & (np.abs(pts[:, 1]) < 8))
-    if len(proches) > 30000:
-        proches = np.random.default_rng(0).choice(proches, 30000, replace=False)
+    maximum = 80000 if dense.exists() else 30000
+    if len(proches) > maximum:
+        proches = np.random.default_rng(0).choice(proches, maximum, replace=False)
     # Départ : la prise de vue la plus centrale, en regardant dans sa direction.
     k = int(np.linalg.norm(cams[:, [0, 2]] - np.median(cams[:, [0, 2]], 0), axis=1).argmin())
     avant = res["transfo"]["M"] @ vues[k]["R"][2]

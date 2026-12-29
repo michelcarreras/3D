@@ -22,6 +22,7 @@ def page(donnees, sortie):
 
 def exporter(travail, sortie):
     scene = lire_json(travail.scene)
+    scene["titre"] = lire_json(travail.etat).get("mode", "")
     scene.pop("transfo")
     for s in scene["surfaces"]:
         s["texture"] = b64(travail.textures / f"{s['nom']}.jpg")

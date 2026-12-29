@@ -15,6 +15,7 @@ class Travail:
         self.base = self.racine / "colmap.db"             # placement.py
         self.modeles = self.racine / "modeles"            # placement.py
         self.redresse = self.racine / "redresse"          # placement.py : images + sparse sans distorsion
+        self.profondeur = self.racine / "profondeur"      # profondeur.py (avec IA seulement)
         self.scene = self.racine / "scene.json"           # formes.py
         self.textures = self.racine / "textures"          # textures.py
         self.etat = self.racine / "etat.json"             # principal.py
@@ -24,6 +25,15 @@ class Travail:
         etat = lire_json(self.etat) if self.etat.exists() else {}
         etat.update(valeurs)
         ecrire_json(self.etat, etat)
+
+
+def copier_dossier(source, cible):
+    """Copie les fichiers d'un dossier, sous-dossiers compris."""
+    for fichier in Path(source).rglob("*"):
+        if fichier.is_file():
+            destination = Path(cible) / fichier.relative_to(source)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(fichier.read_bytes())
 
 
 def lire_json(chemin):

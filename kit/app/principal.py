@@ -1,6 +1,7 @@
 """Enchaîne les étapes de l'essai et écrit le rapport.
 
-Usage : principal.py [vidéo ou photos...]   (sans argument : le dossier deposez-ici)
+Usage : principal.py [--mode 1|2|3] [vidéo ou photos...]   (sans argument : le dossier deposez-ici)
+        1 = sans IA, 2 = avec IA locale, 3 = les deux (sinon la question est posée)
         principal.py --relief               (calcul du relief sur le dernier essai)
 Chaque étape tourne dans son propre processus : si un moteur plante, le rapport est quand même écrit.
 """
@@ -14,7 +15,7 @@ import time
 import traceback
 from pathlib import Path
 
-from commun import EchecEtape, Travail, lire_json
+from commun import EchecEtape, Travail, copier_dossier, ecrire_json, lire_json
 
 KIT = Path(__file__).resolve().parent.parent
 RESULTATS = KIT / "resultats"
@@ -22,6 +23,7 @@ RESULTATS = KIT / "resultats"
 ETAPES = {
     "images": "Préparation des images",
     "placement": "Position des prises de vue",
+    "profondeur": "Distances estimées par l'IA",
     "formes": "Sol et murs",
     "textures": "Photos sur les surfaces",
     "balade": "Page de balade",
@@ -38,6 +40,9 @@ def executer(nom, travail):
     elif nom == "placement":
         import placement
         placement.placer(travail, lire_json(travail.etat).get("source") == "vidéo")
+    elif nom == "profondeur":
+        import profondeur
+        profondeur.calculer(travail, KIT / "moteurs")
     elif nom == "formes":
         import formes
         formes.construire(travail)
@@ -117,7 +122,8 @@ LIBELLES = {
     "erreur_px": "Erreur moyenne (pixels)", "comparaison": "Comparaison", "sol": "Sol",
     "murs_trouves": "Murs trouvés", "murs_devines": "Murs devinés", "plafond": "Plafond",
     "emprise": "Taille estimée (hauteur du téléphone supposée : 1,45 m)", "murs_couverts": "Murs couverts par des photos",
-    "balade": "Fichier de balade", "balade_mo": "Poids de la balade (Mo)", "relief_points": "Points du relief",
+    "balade": "Fichier de balade", "mode": "Mode", "profondeurs_calees": "Images avec distances estimées",
+    "ecart_profondeur": "Écart typique avec les points mesurés", "points_denses": "Points en relief estimés", "balade_mo": "Poids de la balade (Mo)", "relief_points": "Points du relief",
     "relief_faces": "Triangles du relief", "relief_mo": "Poids de la balade avec relief (Mo)",
 }
 
@@ -148,7 +154,45 @@ def ouvrir(chemin):
         os.startfile(chemin)  # noqa: S606
 
 
+MODES = {"1": "sans IA", "2": "avec IA locale"}
+
+
+def choisir_mode():
+    print("Comment calculer ?")
+    print("  1  sans IA : géométrie seulement")
+    print("  2  avec IA locale : un petit modèle estime les distances, sur ton PC")
+    print("  3  les deux, pour comparer")
+    while True:
+        try:
+            choix = input("Tape 1, 2 ou 3 puis Entrée (Entrée seule = 3) : ").strip() or "3"
+        except EOFError:
+            choix = "3"
+        if choix in ("1", "2", "3"):
+            return choix
+
+
+def terminer(travail, etapes):
+    chemin = rapport(travail, etapes)
+    print(f"\nRapport : {chemin}")
+    reussi = etapes[-1]["reussie"]
+    if reussi:
+        ouvrir(travail.racine / "balade.html")
+    ouvrir(chemin)
+    return reussi
+
+
+def derouler(travail, noms, etapes):
+    for nom in noms:
+        if etapes and not etapes[-1]["reussie"]:
+            break
+        etapes.append(lancer(nom, travail))
+    return etapes
+
+
 def nouvel_essai(arguments):
+    mode = None
+    if arguments[:1] == ["--mode"]:
+        mode, arguments = arguments[1], arguments[2:]
     sources = [Path(a).resolve() for a in arguments]
     if len(sources) == 1 and sources[0].is_dir():
         sources = sorted(sources[0].iterdir())
@@ -158,26 +202,36 @@ def nouvel_essai(arguments):
     if not sources:
         print("Rien à traiter. Mets ta vidéo ou tes photos dans le dossier « deposez-ici », puis relance.")
         return 1
-    travail = Travail(RESULTATS / f"essai-{datetime.datetime.now():%Y%m%d-%H%M%S}")
+    mode = mode or choisir_mode()
+    nom = f"essai-{datetime.datetime.now():%Y%m%d-%H%M%S}"
+    premier = "avec IA locale" if mode == "2" else "sans IA"
+    travail = Travail(RESULTATS / f"{nom}-{premier.replace(' ', '-').lower()}")
     travail.racine.mkdir(parents=True)
-    from commun import ecrire_json
     ecrire_json(travail.racine / "sources.json", [str(s) for s in sources])
-    etapes = []
-    for nom in ("images", "placement", "formes", "textures", "balade"):
-        etapes.append(lancer(nom, travail))
-        if not etapes[-1]["reussie"]:
-            break
-    chemin = rapport(travail, etapes)
-    print(f"\nRapport : {chemin}")
-    reussi = etapes[-1]["reussie"]
-    if reussi:
-        ouvrir(travail.racine / "balade.html")
-    ouvrir(chemin)
+    travail.note(mode=premier)
+    communes = derouler(travail, ("images", "placement"), [])
+    suite = ("formes", "textures", "balade")
+    if mode == "2":
+        return 0 if terminer(travail, derouler(travail, ("profondeur", *suite), communes)) else 1
+    reussi = terminer(travail, derouler(travail, suite, list(communes)))
+    if mode == "3" and communes[-1]["reussie"]:
+        # Les images et leur position sont les mêmes : on les reprend au lieu de tout refaire.
+        second = Travail(RESULTATS / f"{nom}-avec-ia-locale")
+        second.racine.mkdir()
+        for element in ("images", "redresse"):
+            copier_dossier(travail.racine / element, second.racine / element)
+        for element in ("etat.json", "journal.txt"):
+            (second.racine / element).write_bytes((travail.racine / element).read_bytes())
+        etat = lire_json(second.etat)
+        garder = ("source", "duree_video_s", "images", "fichiers_ignores", "images_placees", "points",
+                  "erreur_px", "comparaison")
+        ecrire_json(second.etat, {"mode": "avec IA locale", **{k: etat[k] for k in garder if k in etat}})
+        reussi = terminer(second, derouler(second, ("profondeur", *suite), list(communes))) and reussi
     return 0 if reussi else 1
 
 
 def relief_du_dernier():
-    essais = sorted(d for d in RESULTATS.glob("essai-*") if (d / "scene.json").exists())
+    essais = sorted((d for d in RESULTATS.glob("essai-*") if (d / "scene.json").exists()))
     if not essais:
         print("Aucun essai réussi pour l'instant. Lance d'abord LANCER.bat.")
         return 1

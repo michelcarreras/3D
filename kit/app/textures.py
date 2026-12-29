@@ -28,8 +28,10 @@ def grille(surface, largeur, hauteur):
     return o + s[None, :, None] * u + t[:, None, None] * v
 
 
-def poids_vue(vue, transfo, P, normale):
-    """Qualité de cette vue pour chaque point : de face, proche, loin des bords. 0 si invisible."""
+def poids_vue(vue, transfo, P, normale, carte=None):
+    """Qualité de cette vue pour chaque point : de face, proche, loin des bords. 0 si invisible.
+
+    Retourne aussi les points masqués : ceux devant lesquels la carte de profondeur voit un objet."""
     M, origine, echelle = transfo
     px, py, z = projeter(vue, M, origine, echelle, P)
     centre = (M @ (-vue["R"].T @ vue["t"]) - origine) * echelle
@@ -40,19 +42,28 @@ def poids_vue(vue, transfo, P, normale):
     bord = np.minimum(np.minimum(px, w - 1 - px) / (0.15 * w), np.minimum(py, h - 1 - py) / (0.15 * h))
     q = np.clip(face, 0, None) / (0.5 + dist) * np.clip(bord, 0, 1)
     q[(z <= 0) | (face < 0.15)] = 0
-    return q.astype(np.float32), px, py
+    masque = np.zeros(q.shape, bool)
+    if carte is not None:
+        x = np.clip(px * carte.shape[1] / w, 0, carte.shape[1] - 1).astype(int)
+        y = np.clip(py * carte.shape[0] / h, 0, carte.shape[0] - 1).astype(int)
+        masque = carte[y, x] < 0.85 * z  # z et la carte sont en unités COLMAP
+    return q.astype(np.float32), px, py, masque
 
 
-def texturer_surface(surface, vues, transfo, lire):
+def texturer_surface(surface, vues, transfo, lire, profondeur):
     o, u, v, n = (np.array(surface[c]) for c in "ouvn")
     largeur = int(np.clip(np.linalg.norm(u) * TEXELS_PAR_METRE, 32, COTE_MAX))
     hauteur = int(np.clip(np.linalg.norm(v) * TEXELS_PAR_METRE, 32, COTE_MAX))
 
     # Choix des vues sur une grille grossière : peu de photos, pour limiter les raccords.
     petit = grille(surface, 48, 48)
-    notes = np.stack([poids_vue(vue, transfo, petit, n)[0] for vue in vues])
+    notes = []
+    for vue in vues:
+        q, _, _, masque = poids_vue(vue, transfo, petit, n, profondeur(vue["nom"]))
+        notes.append(np.where(masque, 0.05 * q, q))
+    notes = np.stack(notes)
     choisies, acquis = [], np.zeros((48, 48), np.float32)
-    for _ in range(14):
+    for _ in range(14 if profondeur(vues[0]["nom"]) is None else 24):
         gains = np.clip(notes - acquis, 0, None).sum((1, 2))
         i = int(gains.argmax())
         if gains[i] < 0.5:
@@ -63,14 +74,22 @@ def texturer_surface(surface, vues, transfo, lire):
     P = grille(surface, largeur, hauteur)
     somme = np.zeros((hauteur, largeur, 3), np.float32)
     total = np.zeros((hauteur, largeur), np.float32)
+    somme_cachee, total_cache = somme.copy(), total.copy()  # vues où un objet masque la surface
     maximum = max(float(notes.max()), 1e-6)
     for i in choisies:
-        q, px, py = poids_vue(vues[i], transfo, P, n)
+        q, px, py, masque = poids_vue(vues[i], transfo, P, n, profondeur(vues[i]["nom"]))
         couleur = cv2.remap(lire(vues[i]["nom"]), px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         poids = (q / maximum) ** 8
-        somme += couleur * poids[..., None]
-        total += poids
-    vu = total > 1e-12
+        libre = np.where(masque, 0, poids)
+        somme += couleur * libre[..., None]
+        total += libre
+        cache = poids - libre
+        somme_cachee += couleur * cache[..., None]
+        total_cache += cache
+    # Une vue masquée ne sert que là où aucune autre ne voit la surface.
+    jamais = total <= 1e-30
+    somme[jamais], total[jamais] = somme_cachee[jamais], total_cache[jamais]
+    vu = total > 1e-30
     image = np.full((hauteur, largeur, 3), 128, np.uint8)
     image[vu] = np.clip(somme[vu] / total[vu][:, None], 0, 255).astype(np.uint8)
     return image, float(vu.mean())
@@ -88,10 +107,18 @@ def texturer(travail):
             cache[nom] = lire_image(travail.redresse / "images" / nom)
         return cache[nom]
 
+    cartes = {}
+
+    def profondeur(nom):
+        if nom not in cartes:
+            fichier = travail.profondeur / f"{nom}.npy"
+            cartes[nom] = np.load(fichier) if fichier.exists() else None
+        return cartes[nom]
+
     travail.textures.mkdir(exist_ok=True)
     couvertures = []
     for surface in scene["surfaces"]:
-        image, couverture = texturer_surface(surface, vues, transfo, lire)
+        image, couverture = texturer_surface(surface, vues, transfo, lire, profondeur)
         ecrire_image(travail.textures / f"{surface['nom']}.jpg", image, 85)
         if surface["type"] == "mur":
             couvertures.append(couverture)

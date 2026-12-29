@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 
 from balade import b64, page
-from commun import EchecEtape, lire_image, lire_json
+from commun import EchecEtape, copier_dossier, lire_image, lire_json
 
 URL = "https://github.com/cdcseacave/openMVS/releases/download/v2.4.0/OpenMVS_Windows_x64.zip"
 EMPREINTE = "0c31660c15c9ebc4c106873cf67564d9570d404aef7a6403451da1b6178b2167"
@@ -57,10 +57,7 @@ def calculer(travail, moteurs):
     if dossier.exists():
         shutil.rmtree(dossier)
     for nom in ("sparse", "images"):
-        (dossier / nom).mkdir(parents=True)
-        for fichier in (travail.redresse / nom).iterdir():
-            if fichier.is_file():
-                (dossier / nom / fichier.name).write_bytes(fichier.read_bytes())
+        copier_dossier(travail.redresse / nom, dossier / nom)
 
     def outil(nom, *options, attendu):
         print(f"{nom}...", flush=True)

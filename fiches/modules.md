@@ -8,10 +8,18 @@ Lire cette fiche au lieu du code. Les modules ne communiquent que par les fichie
 | Enchaînement, rapport | principal.py | vidéo ou photos | rapport.txt, journal.txt, etat.json |
 | Images | images.py | sources.json | images/*.jpg (120 à 150, 1600 px) |
 | Placement | placement.py | images/ | redresse/ (images sans distorsion + sparse COLMAP) |
-| Formes | formes.py, scene.py | redresse/ | scene.json |
+| Profondeur (avec IA) | profondeur.py | redresse/ | profondeur/*.npy, profondeur/nuage.npz |
+| Formes | formes.py, scene.py | redresse/, nuage.npz s'il existe | scene.json |
 | Textures | textures.py | scene.json, redresse/ | textures/*.jpg |
 | Balade | balade.py, balade_modele.html, web/balade.js | scene.json, textures/ | balade.html (autonome) |
 | Détail (essai) | relief.py | redresse/, scene.json | relief/, balade-relief.html |
+
+## Les deux modes
+La présence de `profondeur/` suffit : formes.py utilise alors le nuage dense (mais garde les points mesurés pour
+les limites du lieu et pour replacer les murs unis), textures.py écarte les vues où un objet masque la surface.
+Dossiers `essai-<date>-sans-ia` et `essai-<date>-avec-ia-locale` ; `principal.py --mode 1|2|3`.
+Sur les pièces de synthèse : écart de profondeur 2 %, mais sur un mur blanc la bande de points est épaisse (0,6 m),
+et un meuble vu de très près peut passer pour le sol.
 
 ## scene.json
 Repère : y vers le haut, sol à y = 0, mètres supposés (téléphone à 1,45 m). `transfo` : M, origine, echelle,

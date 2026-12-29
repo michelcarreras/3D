@@ -2,8 +2,15 @@ ESSAI : DE LA VIDÉO À LA BALADE 3D
 
 1. Décompresse tout ce dossier, par exemple dans C:\3D. Évite OneDrive et les noms avec accents.
 2. Glisse ta vidéo sur LANCER.bat. (Ou mets-la dans « deposez-ici » et double-clique sur LANCER.bat.)
-3. Au premier lancement, les moteurs se téléchargent (environ 150 Mo). Ensuite, plus besoin d'internet.
-4. Attends. À la fin, la balade s'ouvre dans ton navigateur, avec un rapport.
+3. Au premier lancement, les moteurs se téléchargent (environ 170 Mo).
+4. Choisis : 1 sans IA, 2 avec IA locale, 3 les deux pour comparer.
+5. Attends. À la fin, la balade s'ouvre dans ton navigateur, avec un rapport. Avec le choix 3, tu en as deux.
+
+SANS IA OU AVEC IA
+Sans IA : les murs viennent uniquement des points repérés d'une image à l'autre.
+Avec IA : un petit modèle (Depth Anything V2 Small) estime en plus la distance de chaque pixel. Il tourne
+sur ton PC, rien n'est envoyé. Il aide à deviner les surfaces unies et à ne pas coller les meubles sur le sol,
+sans toujours y arriver. Au premier usage il se télécharge (99 Mo) ; ensuite, plus besoin d'internet.
 
 Si Windows affiche « Windows a protégé votre ordinateur » : « Informations complémentaires »,
 puis « Exécuter quand même ».
@@ -19,8 +26,8 @@ FILMER
 - Ferme la porte, évite les miroirs, personne dans le champ.
 
 RÉSULTATS
-Tout est dans « resultats », un dossier par essai : balade.html, rapport.txt, journal.txt.
-Pour demander une correction, copie le contenu de rapport.txt.
+Tout est dans « resultats » : un dossier par essai et par mode (balade.html, rapport.txt, journal.txt).
+Pour demander une correction, copie le contenu de rapport.txt (les deux si tu as choisi 3).
 La balade est un fichier unique, sans tes photos d'origine. Les images de ta pièce y sont
 visibles sur les murs : ne la mets en ligne que si ça te va.
 
