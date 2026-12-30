@@ -29,6 +29,14 @@ Contrat avec le calcul :
   balade.html, balade-volume.html, rapport.txt (et balade-relief.html des anciens essais).
 Essayer : `python kit/app/interface/fenetre.py --sans-fenetre` affiche l'adresse à ouvrir.
 
+## Placement
+GLOMAP d'abord (calibrate_view_graph sur une copie de la base, puis global_mapping allégé), dans son propre
+processus pour survivre à un plantage. Sous 80 % d'images situées, l'incrémental prend le relais et le meilleur des
+deux est gardé, puis rattrapage des images perdues. Reprise : globale.json dit que la méthode globale est faite,
+instantanes/ que le secours avait commencé. Le rapport donne la méthode et la durée de chaque sous-étape.
+Mesures en synthèse (30/12) : global 1,7 à 2,6 fois plus rapide que l'incrémental, aussi précis ; murs unis : les
+deux échouent de la même façon.
+
 ## Les deux modes
 La fenêtre ne propose plus le choix : elle lance toujours `--mode 2` (ou `--objet`). Les modes 1 et 3 restent
 en ligne de commande, pour comparer. Les murs à plat ne s'affichent que si le volume échoue.

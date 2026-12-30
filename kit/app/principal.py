@@ -79,6 +79,14 @@ def suivre_colmap(ligne, travail):
         if m[3]:  # comparaison de toutes les paires : blocs en deux dimensions
             part = (int(m[1]) - 1 + int(m[3]) / int(m[4])) / int(m[2])
         avancement(0.25 + 0.45 * part, 1, "comparaison des images")
+    elif m := re.search(r"=== Running (.+?) ===", ligne):  # méthode globale : elle annonce ses phases
+        phases = {"rotation averaging": (0.5, "orientation des prises de vue"),
+                  "track establishment": (0.52, "suivi des points"),
+                  "global positioning": (0.55, "positions, toutes ensemble"),
+                  "iterative bundle adjustment": (0.7, "ajustement"),
+                  "iterative retriangulation and refinement": (0.9, "finitions")}
+        if m[1] in phases:
+            avancement(phases[m[1]][0], 1, phases[m[1]][1])
     elif m := re.search(r"num_reg_frames=(\d+)", ligne):
         total = max(1, len(list(travail.images.glob("*.jpg"))))
         avancement(0.7 + 0.3 * int(m[1]) / total, 1, f"prises de vue situées : {m[1]} sur {total}")
@@ -159,7 +167,8 @@ def materiel():
 
 LIBELLES = {
     "source": "Source", "duree_video_s": "Durée de la vidéo (s)", "images": "Images gardées",
-    "fichiers_ignores": "Fichiers ignorés", "images_placees": "Images situées", "points": "Points en relief",
+    "fichiers_ignores": "Fichiers ignorés", "images_placees": "Images situées", "methode": "Méthode de positionnement",
+    "detail_placement": "Durée des sous-étapes", "points": "Points en relief",
     "erreur_px": "Erreur moyenne (pixels)", "comparaison": "Comparaison", "sol": "Sol",
     "murs_trouves": "Murs trouvés", "murs_devines": "Murs devinés", "plafond": "Plafond",
     "emprise": "Taille estimée (hauteur du téléphone supposée : 1,45 m)", "murs_couverts": "Murs couverts par des photos",
@@ -233,7 +242,7 @@ def terminer(travail, etapes):
 SUITE = ("formes", "textures", "balade")
 VOLUME = ("volume", "habillage")
 COMMUNES = ("images", "placement")
-GARDER = ("objet", "hauteur_cm", "source", "duree_video_s", "images", "fichiers_ignores", "images_placees", "points",
+GARDER = ("methode", "detail_placement", "objet", "hauteur_cm", "source", "duree_video_s", "images", "fichiers_ignores", "images_placees", "points",
           "erreur_px", "comparaison", "images_floues", "morceaux", "avertissements")
 
 
