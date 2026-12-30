@@ -118,7 +118,7 @@ $('lancer').onclick = async () => {
   $('lancer').disabled = true;
   const objet = document.querySelector('input[name=sujet]:checked').value === 'objet';
   await api('lancer', objet ? { mode: 'objet', hauteur: $('hauteur').value }
-    : { mode: document.querySelector('input[name=mode]:checked').value });
+    : { mode: '2' });
   actualiser();
 };
 for (const r of document.querySelectorAll('input[name=sujet]')) {
@@ -141,7 +141,9 @@ $('reprendre').onclick = async () => {
 
 const libelle = (n) => {
   const m = n.match(/essai-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)\d\d-(.*)/);
-  return m ? `${m[3]}/${m[2]} à ${m[4]} h ${m[5]}, ${m[6].replaceAll('-', ' ').replace('ia', 'IA')}` : n;
+  if (!m) return n;
+  const sorte = { objet: ', objet', 'sans-ia': ', sans IA' }[m[6]] || '';
+  return `${m[3]}/${m[2]} à ${m[4]} h ${m[5]}${sorte}`;
 };
 
 const total = (t) => t.etapes.reduce((s, e) => s + e.poids, 0) || 1;
@@ -233,15 +235,17 @@ function fiche(e, actif) {
     ['Volume', m.volume], ['Dimensions', m.dimensions], ['Support', m.support], ['Imprimante 3D', m.stl]].filter(([, v]) => v !== undefined);
   const bouton = (texte, action, classe = '') => element('button', { type: 'button', className: classe, onclick: action }, texte);
   const actions = [];
-  const mode = m.mode || 'essai';
-  if (e.volume) actions.push(bouton(m.objet ? 'Voir l’objet' : 'Se promener en volume', () => voir(e.nom, 'balade-volume.html', m.objet ? 'Objet' : `Volume ${mode}`), 'fort'));
-  if (e.balade) actions.push(bouton(e.volume ? 'Murs à plat' : 'Se promener', () => voir(e.nom, 'balade.html', `Balade ${mode}`), e.volume ? '' : 'fort'));
+  // Les anciens essais faits avec et sans IA gardent leur étiquette, pour les distinguer.
+  const titre = m.objet ? 'Objet' : m.mode === 'sans IA' ? 'Lieu, sans IA' : 'Lieu';
+  if (e.volume) actions.push(bouton(m.objet ? 'Voir l’objet' : 'Se promener', () => voir(e.nom, 'balade-volume.html', titre), 'fort'));
+  // Les murs à plat ne servent que de secours, quand le volume n'a pas pu se faire.
+  else if (e.balade) actions.push(bouton('Se promener (murs à plat)', () => voir(e.nom, 'balade.html', titre), 'fort'));
   if (e.relief) actions.push(bouton('Voir le relief', () => voir(e.nom, 'balade-relief.html', `Relief ${mode}`)));
   if (e.rapport) actions.push(bouton('Copier le rapport', (ev) => copier(e.nom, 'rapport.txt', ev.target)));
   if (e.rapport_relief) actions.push(bouton('Rapport du relief', (ev) => copier(e.nom, 'rapport-relief.txt', ev.target)));
   actions.push(bouton('Ouvrir le dossier', () => api('dossier', { essai: e.nom })));
   return element('article', {},
-    element('h3', {}, mode[0].toUpperCase() + mode.slice(1)),
+    element('h3', {}, titre),
     element('dl', {}, ...lignes.flatMap(([k, v]) => [element('dt', {}, k), element('dd', {}, String(v))])),
     element('div', { className: 'actions' }, ...actions));
 }

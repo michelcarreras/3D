@@ -318,7 +318,7 @@ class Requetes(BaseHTTPRequestHandler):
             mode = str(donnees.get("mode"))
             sources = [str(f) for f in app.depot if f.exists()]
             options = None
-            if mode in ("1", "2", "3"):
+            if mode == "2":
                 options = ["--mode", mode]
             elif mode == "objet":
                 options = ["--objet"]

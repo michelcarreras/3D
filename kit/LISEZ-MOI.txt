@@ -12,11 +12,10 @@ Si tu avais déjà une version précédente, copie son dossier « moteurs » dan
 Si Windows affiche « Windows a protégé votre ordinateur » : « Informations complémentaires »,
 puis « Exécuter quand même ».
 
-SANS IA OU AVEC IA
-Sans IA : les murs viennent uniquement des points repérés d'une image à l'autre.
-Avec IA : un petit modèle (Depth Anything V2 Small) estime en plus la distance de chaque pixel. Il tourne
-sur ton PC, rien n'est envoyé. Il aide à deviner les surfaces unies et à ne pas coller les meubles sur le sol,
-sans toujours y arriver. C'est aussi elle qui donne le volume (poutres, meubles, pentes).
+L'INTELLIGENCE ARTIFICIELLE
+Les positions des prises de vue se calculent par géométrie. Un petit modèle (Depth Anything V2 Small)
+estime ensuite la distance de chaque pixel : c'est ce qui donne le volume (poutres, meubles, pentes).
+Il tourne sur ton PC, rien n'est envoyé. Si le volume échoue, il reste une visite avec les murs à plat.
 Au premier usage le modèle (99 Mo) et l'outil qui pose les photos (22 Mo) se téléchargent ; ensuite, plus
 besoin d'internet.
 
@@ -35,7 +34,7 @@ FILMER (surtout une petite pièce)
 - Allume tout, ferme les portes, couvre les miroirs.
 
 RÉSULTATS
-Tout est dans « resultats » : un dossier par essai et par mode (balade-volume.html, balade.html, rapport.txt, journal.txt).
+Tout est dans « resultats » : un dossier par essai (balade-volume.html, balade.html, rapport.txt, journal.txt).
 Pour demander une correction, clique sur « Copier le rapport » et colle-le.
 La balade est un fichier unique, sans tes photos d'origine. Les images de ta pièce y sont
 visibles sur les murs : ne la mets en ligne que si ça te va.

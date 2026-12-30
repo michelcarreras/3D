@@ -30,6 +30,9 @@ Contrat avec le calcul :
 Essayer : `python kit/app/interface/fenetre.py --sans-fenetre` affiche l'adresse à ouvrir.
 
 ## Les deux modes
+La fenêtre ne propose plus le choix : elle lance toujours `--mode 2` (ou `--objet`). Les modes 1 et 3 restent
+en ligne de commande, pour comparer. Les murs à plat ne s'affichent que si le volume échoue.
+
 La présence de `profondeur/` suffit : formes.py utilise alors le nuage dense (mais garde les points mesurés pour
 les limites du lieu et pour replacer les murs unis), textures.py écarte les vues où un objet masque la surface.
 Dossiers `essai-<date>-sans-ia` et `essai-<date>-avec-ia-locale` ; `principal.py --mode 1|2|3`.
